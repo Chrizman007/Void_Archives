@@ -123,6 +123,23 @@ public class RetrofitClient {
         return "http://" + hostActivo + ":3000/articulos/public/imagenes/" + limpia;
     }
 
+    /**
+     * Construye la URL completa del video MP4 para VideoView usando el host activo.
+     */
+    public static String getVideoUrl(String video) {
+        if (video == null || video.trim().isEmpty()) {
+            return null;
+        }
+        String limpia = video.trim();
+        if (limpia.startsWith("http://") || limpia.startsWith("https://")) {
+            return limpia;
+        }
+        if (limpia.startsWith("/")) {
+            limpia = limpia.substring(1);
+        }
+        return "http://" + hostActivo + ":3000/articulos/public/videos/" + limpia;
+    }
+
     public static <T> void procesarRespuestaError(Response<T> response) throws ErrorConsumoAPIException {
         int codigo = response.code();
         String errorBackend = "ErrorDesconocido";

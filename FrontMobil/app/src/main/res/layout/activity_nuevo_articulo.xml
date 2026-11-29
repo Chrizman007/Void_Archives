@@ -182,6 +182,67 @@
                     android:scaleType="centerCrop"
                     android:visibility="gone" />
 
+                <!-- Apartado Independiente: Selector de Video Multimedia desde el Celular -->
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:text="REGISTRO DE VIDEO MULTIMEDIA (MP4 - OPCIONAL):"
+                    android:textColor="@color/acento_oro"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <EditText
+                        android:id="@+id/etVideoArticulo"
+                        android:layout_width="0dp"
+                        android:layout_height="46dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_input_piedra"
+                        android:hint="Ningún video seleccionado..."
+                        android:importantForAutofill="no"
+                        android:inputType="textUri"
+                        android:paddingStart="12dp"
+                        android:paddingEnd="12dp"
+                        android:textColor="@color/texto_hueso"
+                        android:textColorHint="@color/texto_gris"
+                        android:textSize="12sp" />
+
+                    <Button
+                        android:id="@+id/btnSeleccionarVideo"
+                        android:layout_width="wrap_content"
+                        android:layout_height="46dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_boton_primario"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="Video..."
+                        android:textAllCaps="false"
+                        android:textColor="@color/acento_oro"
+                        android:textSize="12sp"
+                        android:textStyle="bold"
+                        app:backgroundTint="@null" />
+                </LinearLayout>
+
+                <TextView
+                    android:id="@+id/tvEstadoVideoPreview"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:background="@drawable/bg_input_piedra"
+                    android:padding="10dp"
+                    android:text="🎬 Video MP4 vinculado listo para transmisión"
+                    android:textColor="@color/acento_verde"
+                    android:textSize="11sp"
+                    android:textStyle="bold"
+                    android:visibility="gone" />
+
                 <TextView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

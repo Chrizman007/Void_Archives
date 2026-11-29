@@ -32,6 +32,7 @@ import com.voidarchives.model.ArticuloDTO;
 import com.voidarchives.model.ArticuloRequest;
 import com.voidarchives.model.ArticuloResponse;
 import com.voidarchives.model.ImagenUploadRequest;
+import com.voidarchives.model.VideoUploadRequest;
 import com.voidarchives.network.ArticuloClient;
 import com.voidarchives.network.RetrofitClient;
 import com.voidarchives.util.SessionManager;
@@ -57,6 +58,9 @@ public class NuevoArticuloActivity extends AppCompatActivity {
     private EditText etImagenArticulo;
     private Button btnSeleccionarImagen;
     private ImageView ivPreviewArticulo;
+    private EditText etVideoArticulo;
+    private Button btnSeleccionarVideo;
+    private TextView tvEstadoVideoPreview;
     private EditText etDescripcionArticulo;
     private EditText etContenidoArticulo;
     private Button btnGuardarArticulo;
@@ -68,11 +72,14 @@ public class NuevoArticuloActivity extends AppCompatActivity {
     private Uri uriImagenSeleccionada = null;
     private String nombreArchivoSeleccionado = null;
 
+    private Uri uriVideoSeleccionado = null;
+    private String nombreVideoSeleccionado = null;
+
     private final ActivityResultLauncher<String> selectorImagenLauncher =
             registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
                 if (uri != null) {
                     uriImagenSeleccionada = uri;
-                    nombreArchivoSeleccionado = obtenerNombreArchivo(uri);
+                    nombreArchivoSeleccionado = obtenerNombreArchivo(uri, "reliquia_" + System.currentTimeMillis() + ".jpg");
                     etImagenArticulo.setText(nombreArchivoSeleccionado);
 
                     ivPreviewArticulo.setVisibility(View.VISIBLE);
@@ -80,6 +87,20 @@ public class NuevoArticuloActivity extends AppCompatActivity {
                             .load(uri)
                             .centerCrop()
                             .into(ivPreviewArticulo);
+                }
+            });
+
+    private final ActivityResultLauncher<String> selectorVideoLauncher =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null) {
+                    uriVideoSeleccionado = uri;
+                    nombreVideoSeleccionado = obtenerNombreArchivo(uri, "video_" + System.currentTimeMillis() + ".mp4");
+                    if (!nombreVideoSeleccionado.toLowerCase().endsWith(".mp4")) {
+                        nombreVideoSeleccionado += ".mp4";
+                    }
+                    etVideoArticulo.setText(nombreVideoSeleccionado);
+                    tvEstadoVideoPreview.setVisibility(View.VISIBLE);
+                    tvEstadoVideoPreview.setText("🎬 Video seleccionado: " + nombreVideoSeleccionado);
                 }
             });
 
@@ -109,6 +130,9 @@ public class NuevoArticuloActivity extends AppCompatActivity {
         etImagenArticulo = findViewById(R.id.etImagenArticulo);
         btnSeleccionarImagen = findViewById(R.id.btnSeleccionarImagen);
         ivPreviewArticulo = findViewById(R.id.ivPreviewArticulo);
+        etVideoArticulo = findViewById(R.id.etVideoArticulo);
+        btnSeleccionarVideo = findViewById(R.id.btnSeleccionarVideo);
+        tvEstadoVideoPreview = findViewById(R.id.tvEstadoVideoPreview);
         etDescripcionArticulo = findViewById(R.id.etDescripcionArticulo);
         etContenidoArticulo = findViewById(R.id.etContenidoArticulo);
         btnGuardarArticulo = findViewById(R.id.btnGuardarArticulo);
@@ -117,6 +141,7 @@ public class NuevoArticuloActivity extends AppCompatActivity {
         btnCancelarArticulo.setOnClickListener(v -> finish());
 
         btnSeleccionarImagen.setOnClickListener(v -> selectorImagenLauncher.launch("image/*"));
+        btnSeleccionarVideo.setOnClickListener(v -> selectorVideoLauncher.launch("video/*"));
 
         if (articuloEditar != null) {
             tvTituloFormulario.setText("REESCRIBIR CRÓNICA");
@@ -126,7 +151,7 @@ public class NuevoArticuloActivity extends AppCompatActivity {
         btnGuardarArticulo.setOnClickListener(v -> enviarArticulo());
     }
 
-    private String obtenerNombreArchivo(Uri uri) {
+    private String obtenerNombreArchivo(Uri uri, String fallbackName) {
         String resultado = null;
         if ("content".equals(uri.getScheme())) {
             try (Cursor cursor = getContentResolver().query(uri, null, null, null, null)) {
@@ -140,18 +165,17 @@ public class NuevoArticuloActivity extends AppCompatActivity {
             }
         }
         if (resultado == null) {
-            resultado = "reliquia_" + System.currentTimeMillis() + ".jpg";
+            resultado = fallbackName;
         }
         return resultado.replaceAll("[^a-zA-Z0-9.\\-_]", "_");
     }
 
-    private String convertirUriABase64(Uri uri) {
+    private String convertirUriImagenABase64(Uri uri) {
         try (InputStream is = getContentResolver().openInputStream(uri)) {
             if (is == null) return null;
             Bitmap bitmap = BitmapFactory.decodeStream(is);
             if (bitmap == null) return null;
 
-            // Redimensionar si es muy grande para transmisión rápida desde el celular
             int maxDim = 1024;
             int width = bitmap.getWidth();
             int height = bitmap.getHeight();
@@ -171,6 +195,27 @@ public class NuevoArticuloActivity extends AppCompatActivity {
             bitmap.compress(Bitmap.CompressFormat.JPEG, 82, baos);
             byte[] bytes = baos.toByteArray();
             return Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private String convertirUriVideoABase64(Uri uri) {
+        try (InputStream is = getContentResolver().openInputStream(uri)) {
+            if (is == null) return null;
+            ByteArrayOutputStream baos = new ByteArrayOutputStream();
+            byte[] buffer = new byte[16384];
+            int leidos;
+            int maxBytes = 32 * 1024 * 1024; // Límite seguro de 32 MB en binario
+            int total = 0;
+            while ((leidos = is.read(buffer)) != -1) {
+                total += leidos;
+                if (total > maxBytes) {
+                    return "EXCEDE_LIMITE";
+                }
+                baos.write(buffer, 0, leidos);
+            }
+            return Base64.encodeToString(baos.toByteArray(), Base64.NO_WRAP);
         } catch (Exception e) {
             return null;
         }
@@ -213,6 +258,7 @@ public class NuevoArticuloActivity extends AppCompatActivity {
     private void cargarDatosParaEdicion(ArticuloDTO art) {
         etTituloArticulo.setText(art.getTitulo());
         etImagenArticulo.setText(art.getImagen());
+        etVideoArticulo.setText(art.getVideo() != null ? art.getVideo() : "");
         etDescripcionArticulo.setText(art.getDescripcion());
         etContenidoArticulo.setText(art.getContenido());
 
@@ -223,6 +269,11 @@ public class NuevoArticuloActivity extends AppCompatActivity {
                     .load(urlImagen)
                     .centerCrop()
                     .into(ivPreviewArticulo);
+        }
+
+        if (art.getVideo() != null && !art.getVideo().trim().isEmpty()) {
+            tvEstadoVideoPreview.setVisibility(View.VISIBLE);
+            tvEstadoVideoPreview.setText("🎬 Video actual en crónica: " + art.getVideo());
         }
 
         if (art.getCategoria() != null) {
@@ -249,6 +300,7 @@ public class NuevoArticuloActivity extends AppCompatActivity {
         String categoria = spCategoriaArticulo.getSelectedItem().toString();
         String estado = spEstadoArticulo.getSelectedItem().toString();
         String imagen = etImagenArticulo.getText().toString().trim();
+        String video = etVideoArticulo.getText().toString().trim();
         String descripcion = etDescripcionArticulo.getText().toString().trim();
         String contenido = etContenidoArticulo.getText().toString().trim();
 
@@ -270,6 +322,7 @@ public class NuevoArticuloActivity extends AppCompatActivity {
                 descripcion,
                 contenido,
                 imagen.isEmpty() ? null : imagen,
+                video.isEmpty() ? null : video,
                 estado
         );
 
@@ -283,9 +336,10 @@ public class NuevoArticuloActivity extends AppCompatActivity {
                             ? response.body().getArticulo().getId()
                             : (articuloEditar != null ? articuloEditar.getId() : null);
 
-                    // Si el usuario seleccionó una imagen de la galería de su teléfono, la subimos al servidor
                     if (uriImagenSeleccionada != null && idArticulo != null) {
                         subirImagenSeleccionadaAlServidor(client, bearerToken, idArticulo);
+                    } else if (uriVideoSeleccionado != null && idArticulo != null) {
+                        subirVideoSeleccionadoAlServidor(client, bearerToken, idArticulo);
                     } else {
                         setCargando(false);
                         mostrarExitoYFinalizar();
@@ -319,23 +373,27 @@ public class NuevoArticuloActivity extends AppCompatActivity {
     }
 
     private void subirImagenSeleccionadaAlServidor(ArticuloClient client, String bearerToken, String idArticulo) {
-        btnGuardarArticulo.setText("SUBIENDO RELIQUIA...");
+        btnGuardarArticulo.setText("SUBIENDO IMAGEN...");
 
         new Thread(() -> {
-            String base64 = convertirUriABase64(uriImagenSeleccionada);
+            String base64 = convertirUriImagenABase64(uriImagenSeleccionada);
             String nombreFinal = nombreArchivoSeleccionado != null
                     ? nombreArchivoSeleccionado
                     : ("reliquia_" + System.currentTimeMillis() + ".jpg");
 
             runOnUiThread(() -> {
                 if (base64 == null) {
-                    setCargando(false);
-                    Toast.makeText(
-                            NuevoArticuloActivity.this,
-                            "Crónica grabada, pero no se pudo procesar la imagen del teléfono.",
-                            Toast.LENGTH_LONG
-                    ).show();
-                    finish();
+                    if (uriVideoSeleccionado != null) {
+                        subirVideoSeleccionadoAlServidor(client, bearerToken, idArticulo);
+                    } else {
+                        setCargando(false);
+                        Toast.makeText(
+                                NuevoArticuloActivity.this,
+                                "Crónica grabada, pero no se pudo procesar la imagen del teléfono.",
+                                Toast.LENGTH_LONG
+                        ).show();
+                        finish();
+                    }
                     return;
                 }
 
@@ -344,17 +402,94 @@ public class NuevoArticuloActivity extends AppCompatActivity {
                         .enqueue(new Callback<ArticuloResponse>() {
                             @Override
                             public void onResponse(@NonNull Call<ArticuloResponse> call, @NonNull Response<ArticuloResponse> response) {
+                                if (uriVideoSeleccionado != null) {
+                                    subirVideoSeleccionadoAlServidor(client, bearerToken, idArticulo);
+                                } else {
+                                    setCargando(false);
+                                    if (response.isSuccessful()) {
+                                        Toast.makeText(
+                                                NuevoArticuloActivity.this,
+                                                "¡Crónica y reliquia grabadas exitosamente en Void Archives!",
+                                                Toast.LENGTH_LONG
+                                        ).show();
+                                    } else {
+                                        Toast.makeText(
+                                                NuevoArticuloActivity.this,
+                                                "Crónica grabada, pero falló la subida de imagen (" + response.code() + ")",
+                                                Toast.LENGTH_LONG
+                                        ).show();
+                                    }
+                                    finish();
+                                }
+                            }
+
+                            @Override
+                            public void onFailure(@NonNull Call<ArticuloResponse> call, @NonNull Throwable t) {
+                                if (uriVideoSeleccionado != null) {
+                                    subirVideoSeleccionadoAlServidor(client, bearerToken, idArticulo);
+                                } else {
+                                    setCargando(false);
+                                    Toast.makeText(
+                                            NuevoArticuloActivity.this,
+                                            "Crónica grabada, pero falló el envío de la imagen: " + t.getMessage(),
+                                            Toast.LENGTH_LONG
+                                    ).show();
+                                    finish();
+                                }
+                            }
+                        });
+            });
+        }).start();
+    }
+
+    private void subirVideoSeleccionadoAlServidor(ArticuloClient client, String bearerToken, String idArticulo) {
+        btnGuardarArticulo.setText("SUBIENDO VIDEO MP4...");
+
+        new Thread(() -> {
+            String videoBase64 = convertirUriVideoABase64(uriVideoSeleccionado);
+            String nombreVideoFinal = nombreVideoSeleccionado != null
+                    ? nombreVideoSeleccionado
+                    : ("video_" + System.currentTimeMillis() + ".mp4");
+
+            runOnUiThread(() -> {
+                if ("EXCEDE_LIMITE".equals(videoBase64)) {
+                    setCargando(false);
+                    Toast.makeText(
+                            NuevoArticuloActivity.this,
+                            "Crónica grabada, pero el video supera el tamaño máximo permitido (32 MB).",
+                            Toast.LENGTH_LONG
+                    ).show();
+                    finish();
+                    return;
+                }
+
+                if (videoBase64 == null) {
+                    setCargando(false);
+                    Toast.makeText(
+                            NuevoArticuloActivity.this,
+                            "Crónica grabada, pero no se pudo leer el archivo de video.",
+                            Toast.LENGTH_LONG
+                    ).show();
+                    finish();
+                    return;
+                }
+
+                VideoUploadRequest videoReq = new VideoUploadRequest(nombreVideoFinal, videoBase64);
+                client.subirVideoArticulo(bearerToken, idArticulo, videoReq)
+                        .enqueue(new Callback<ArticuloResponse>() {
+                            @Override
+                            public void onResponse(@NonNull Call<ArticuloResponse> call, @NonNull Response<ArticuloResponse> response) {
                                 setCargando(false);
                                 if (response.isSuccessful()) {
                                     Toast.makeText(
                                             NuevoArticuloActivity.this,
-                                            "¡Crónica y reliquia grabadas exitosamente en Void Archives!",
+                                            "¡Crónica y video multimedia grabados exitosamente!",
                                             Toast.LENGTH_LONG
                                     ).show();
                                 } else {
                                     Toast.makeText(
                                             NuevoArticuloActivity.this,
-                                            "Crónica grabada, pero falló la subida de imagen (" + response.code() + ")",
+                                            "Crónica grabada, pero falló la subida del video (" + response.code() + ")",
                                             Toast.LENGTH_LONG
                                     ).show();
                                 }
@@ -366,7 +501,7 @@ public class NuevoArticuloActivity extends AppCompatActivity {
                                 setCargando(false);
                                 Toast.makeText(
                                         NuevoArticuloActivity.this,
-                                        "Crónica grabada, pero falló el envío de la imagen: " + t.getMessage(),
+                                        "Crónica grabada, pero falló el envío del video: " + t.getMessage(),
                                         Toast.LENGTH_LONG
                                 ).show();
                                 finish();

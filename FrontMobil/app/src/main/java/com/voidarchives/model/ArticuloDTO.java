@@ -13,6 +13,7 @@ public class ArticuloDTO implements Serializable {
     private String contenido;
     private String estado;
     private String imagen;
+    private String video;
     private int vistas;
     private String fechaCreacion;
     private String autor;
@@ -35,6 +36,7 @@ public class ArticuloDTO implements Serializable {
     public String getContenido() { return contenido; }
     public String getEstado() { return estado; }
     public String getImagen() { return imagen; }
+    public String getVideo() { return video; }
     public int getVistas() { return vistas; }
     public String getFechaCreacion() { return fechaCreacion; }
     public String getAutor() { return autor; }
@@ -45,6 +47,7 @@ public class ArticuloDTO implements Serializable {
     public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
     public void setContenido(String contenido) { this.contenido = contenido; }
     public void setImagen(String imagen) { this.imagen = imagen; }
+    public void setVideo(String video) { this.video = video; }
     public void setEstado(String estado) { this.estado = estado; }
     public void setVistas(int vistas) { this.vistas = vistas; }
     public void setFechaCreacion(String fechaCreacion) { this.fechaCreacion = fechaCreacion; }

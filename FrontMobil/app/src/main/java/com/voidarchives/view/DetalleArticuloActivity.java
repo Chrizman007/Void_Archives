@@ -1,15 +1,19 @@
 package com.voidarchives.view;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.widget.VideoView;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
@@ -50,6 +54,12 @@ public class DetalleArticuloActivity extends AppCompatActivity {
     private TextView tvDetalleMeta;
     private TextView tvDetalleDescripcion;
     private TextView tvDetalleContenido;
+    private LinearLayout panelDetalleVideo;
+    private TextView tvNombreVideoDetalle;
+    private VideoView vvDetalleVideo;
+    private Button btnPlayPauseVideo;
+    private Button btnReiniciarVideo;
+    private String urlVideoCargado = null;
     private EditText etNuevoComentario;
     private Button btnEnviarComentario;
     private Button btnEditarArticulo;
@@ -95,6 +105,11 @@ public class DetalleArticuloActivity extends AppCompatActivity {
         tvDetalleMeta = findViewById(R.id.tvDetalleMeta);
         tvDetalleDescripcion = findViewById(R.id.tvDetalleDescripcion);
         tvDetalleContenido = findViewById(R.id.tvDetalleContenido);
+        panelDetalleVideo = findViewById(R.id.panelDetalleVideo);
+        tvNombreVideoDetalle = findViewById(R.id.tvNombreVideoDetalle);
+        vvDetalleVideo = findViewById(R.id.vvDetalleVideo);
+        btnPlayPauseVideo = findViewById(R.id.btnPlayPauseVideo);
+        btnReiniciarVideo = findViewById(R.id.btnReiniciarVideo);
         etNuevoComentario = findViewById(R.id.etNuevoComentario);
         btnEnviarComentario = findViewById(R.id.btnEnviarComentario);
         RecyclerView rvComentarios = findViewById(R.id.rvComentarios);
@@ -114,7 +129,7 @@ public class DetalleArticuloActivity extends AppCompatActivity {
         comentarioAdapter = new ComentarioAdapter(
                 sessionManager.extraerIdUsuarioDesdeToken(),
                 sessionManager.getRol(),
-                this::eliminarComentario
+                this::confirmarEliminacionComentario
         );
         rvComentarios.setAdapter(comentarioAdapter);
 
@@ -145,6 +160,43 @@ public class DetalleArticuloActivity extends AppCompatActivity {
                     .into(ivDetalleImagen);
         } else {
             ivDetalleImagen.setImageResource(android.R.drawable.ic_menu_gallery);
+        }
+
+        // Configurar apartado independiente de Video Multimedia si el artículo cuenta con video
+        String urlVideo = RetrofitClient.getVideoUrl(art.getVideo());
+        if (urlVideo != null) {
+            panelDetalleVideo.setVisibility(View.VISIBLE);
+            tvNombreVideoDetalle.setText("Archivo multimedia: " + art.getVideo());
+
+            if (!urlVideo.equals(urlVideoCargado)) {
+                urlVideoCargado = urlVideo;
+                vvDetalleVideo.setVideoURI(Uri.parse(urlVideo));
+                vvDetalleVideo.setOnCompletionListener(mp -> btnPlayPauseVideo.setText("▶ Reproducir Video"));
+                vvDetalleVideo.setOnErrorListener((mp, what, extra) -> {
+                    Toast.makeText(this, "No se pudo reproducir el video multimedia.", Toast.LENGTH_SHORT).show();
+                    btnPlayPauseVideo.setText("▶ Reproducir Video");
+                    return true;
+                });
+            }
+
+            btnPlayPauseVideo.setOnClickListener(v -> {
+                if (vvDetalleVideo.isPlaying()) {
+                    vvDetalleVideo.pause();
+                    btnPlayPauseVideo.setText("▶ Reanudar Video");
+                } else {
+                    vvDetalleVideo.start();
+                    btnPlayPauseVideo.setText("⏸ Pausar Video");
+                }
+            });
+
+            btnReiniciarVideo.setOnClickListener(v -> {
+                vvDetalleVideo.seekTo(0);
+                vvDetalleVideo.start();
+                btnPlayPauseVideo.setText("⏸ Pausar Video");
+            });
+        } else {
+            panelDetalleVideo.setVisibility(View.GONE);
+            urlVideoCargado = null;
         }
     }
 
@@ -229,6 +281,19 @@ public class DetalleArticuloActivity extends AppCompatActivity {
                         ).show();
                     }
                 });
+    }
+
+    private void confirmarEliminacionComentario(ComentarioDTO comentario) {
+        if (comentario.getId() == null) return;
+
+        new AlertDialog.Builder(this)
+                .setTitle("Moderar / Disipar Eco (CU12)")
+                .setMessage("¿Deseas eliminar permanentemente el comentario de \""
+                        + (comentario.getAutorNombre() != null ? comentario.getAutorNombre() : "Vasija")
+                        + "\"?\n\nEsta acción es irreversible.")
+                .setPositiveButton("Eliminar", (dialog, which) -> eliminarComentario(comentario))
+                .setNegativeButton("Cancelar", null)
+                .show();
     }
 
     private void eliminarComentario(ComentarioDTO comentario) {
