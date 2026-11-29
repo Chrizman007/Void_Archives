@@ -20,7 +20,25 @@ class UsuarioYaExisteException extends VoidArchivesAuthException {
 
 class FaltanDatosAuthException extends VoidArchivesAuthException {
   constructor(campos) {
-    super(`Faltan campos obligatorios para el registro/login: ${campos.join(', ')}`, 400);
+    super(`Faltan campos obligatorios: ${campos.join(', ')}`, 400);
+  }
+}
+
+class UsuarioNoEncontradoException extends VoidArchivesAuthException {
+  constructor(id) {
+    super(`No se localizó en persistencia el usuario con ID: ${id}`, 404);
+  }
+}
+
+class RolInvalidoException extends VoidArchivesAuthException {
+  constructor(rol) {
+    super(`El rol '${rol}' no es válido. Roles permitidos: lector, administrador, desarrollador.`, 400);
+  }
+}
+
+class OperacionRolProhibidaException extends VoidArchivesAuthException {
+  constructor(mensaje) {
+    super(mensaje || 'No se permite degradar el rol de la cuenta del Administrador raíz del sistema.', 403);
   }
 }
 
@@ -60,5 +78,8 @@ module.exports = {
   CredencialesInvalidasException,
   UsuarioYaExisteException,
   FaltanDatosAuthException,
+  UsuarioNoEncontradoException,
+  RolInvalidoException,
+  OperacionRolProhibidaException,
   manejarExcepcionAuthHTTP
 };
