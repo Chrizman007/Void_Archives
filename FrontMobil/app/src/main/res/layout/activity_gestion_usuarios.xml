@@ -1,0 +1,121 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/fondo_abisal">
+
+    <!-- Cabecera de Gestión de Usuarios (CU13) -->
+    <LinearLayout
+        android:id="@+id/headerGestionUsuarios"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@color/fondo_lateral"
+        android:orientation="vertical"
+        android:padding="14dp"
+        app:layout_constraintTop_toTopOf="parent">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnVolverGestionUsuarios"
+                android:layout_width="wrap_content"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_input_piedra"
+                android:paddingStart="12dp"
+                android:paddingEnd="12dp"
+                android:text="← Cámara del Rey"
+                android:textAllCaps="false"
+                android:textColor="@color/texto_hueso"
+                android:textSize="12sp"
+                app:backgroundTint="@null" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="GESTIÓN DE USUARIOS"
+                    android:textColor="@color/acento_oro"
+                    android:textSize="15sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="Asignación de Roles (RBAC - CU13)"
+                    android:textColor="@color/acento_alma"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <EditText
+            android:id="@+id/etBuscadorUsuarios"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_input_piedra"
+            android:hint="Buscar vasija por nombre o correo electrónico…"
+            android:importantForAutofill="no"
+            android:inputType="text"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:textColor="@color/texto_hueso"
+            android:textColorHint="@color/texto_gris"
+            android:textSize="12sp" />
+    </LinearLayout>
+
+    <View
+        android:id="@+id/dividerGestionUsuarios"
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/borde_piedra"
+        app:layout_constraintTop_toBottomOf="@+id/headerGestionUsuarios" />
+
+    <androidx.recyclerview.widget.RecyclerView
+        android:id="@+id/rvGestionUsuarios"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:clipToPadding="false"
+        android:paddingTop="8dp"
+        android:paddingBottom="24dp"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/dividerGestionUsuarios" />
+
+    <ProgressBar
+        android:id="@+id/progressGestionUsuarios"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:indeterminateTint="@color/acento_oro"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/dividerGestionUsuarios" />
+
+    <TextView
+        android:id="@+id/tvEmptyGestionUsuarios"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:padding="24dp"
+        android:text="No se localizaron vasijas registradas con ese criterio."
+        android:textAlignment="center"
+        android:textColor="@color/texto_gris"
+        android:textSize="13sp"
+        android:visibility="gone"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/dividerGestionUsuarios" />
+
+</androidx.constraintlayout.widget.ConstraintLayout>
