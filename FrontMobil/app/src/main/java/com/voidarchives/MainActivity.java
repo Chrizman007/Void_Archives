@@ -13,6 +13,7 @@ import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -121,8 +122,15 @@ public class MainActivity extends AppCompatActivity {
         btnRefrescar.setOnClickListener(v -> cargarArticulosDesdeApi());
 
         btnCerrarSesion.setOnClickListener(v -> {
-            sessionManager.cerrarSesion();
-            irALogin();
+            new AlertDialog.Builder(MainActivity.this)
+                    .setTitle("Abandonar el Reino (CU10)")
+                    .setMessage("¿Deseas cerrar tu sesión activa en Void Archives?")
+                    .setPositiveButton("Cerrar Sesión", (dialog, which) -> {
+                        sessionManager.cerrarSesion();
+                        irALogin();
+                    })
+                    .setNegativeButton("Cancelar", null)
+                    .show();
         });
 
         fabNuevoArticulo.setOnClickListener(v -> {

@@ -1,6 +1,7 @@
 package com.voidarchives.view;
 
 import android.content.Intent;
+import android.net.Uri;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -12,6 +13,8 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
@@ -19,8 +22,11 @@ import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
+import com.google.gson.Gson;
+import com.google.gson.GsonBuilder;
 import com.voidarchives.R;
 import com.voidarchives.adapter.AdminArticuloAdapter;
+import com.voidarchives.exception.ErrorConsumoAPIException;
 import com.voidarchives.model.ArticuloDTO;
 import com.voidarchives.model.ArticuloRequest;
 import com.voidarchives.model.ArticuloResponse;
@@ -30,8 +36,14 @@ import com.voidarchives.network.RetrofitClient;
 import com.voidarchives.util.SessionManager;
 import com.voidarchives.util.WindowInsetsHelper;
 
+import java.io.IOException;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -64,6 +76,9 @@ public class AdminDashboardActivity extends AppCompatActivity {
     private LinearLayout cardKpiRevision;
     private LinearLayout cardKpiArchivadas;
 
+    private GraficaActividadView graficaActividadAdmin;
+    private TextView tvToggleGraficaAdmin;
+
     private EditText etBuscadorAdmin;
     private RecyclerView rvAdminArticulos;
     private ProgressBar progressAdmin;
@@ -72,6 +87,21 @@ public class AdminDashboardActivity extends AppCompatActivity {
     private AdminArticuloAdapter adapter;
     private List<ArticuloDTO> listaArticulosCache = new ArrayList<>();
     private String filtroKpiActual = FILTRO_ACTIVAS;
+
+    // Selector del explorador de archivos local para CU15 - Exportar Catálogo de Datos
+    private final ActivityResultLauncher<String> exportadorJsonLauncher =
+            registerForActivityResult(new ActivityResultContracts.CreateDocument("application/json"), uri -> {
+                if (uri == null) {
+                    // CU15 - FA01: Cancelación de la ruta de destino
+                    Toast.makeText(
+                            this,
+                            "Exportación cancelada. No se ejecutaron transferencias.",
+                            Toast.LENGTH_SHORT
+                    ).show();
+                    return;
+                }
+                descargarYGuardarCatalogoJSON(uri);
+            });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -96,6 +126,8 @@ public class AdminDashboardActivity extends AppCompatActivity {
     private void inicializarVistas() {
         Button btnVolverAdmin = findViewById(R.id.btnVolverAdmin);
         Button btnSincronizarAdmin = findViewById(R.id.btnSincronizarAdmin);
+        Button btnAdminGestionUsuarios = findViewById(R.id.btnAdminGestionUsuarios);
+        Button btnAdminExportarJson = findViewById(R.id.btnAdminExportarJson);
         ExtendedFloatingActionButton fabAdminNuevoArticulo = findViewById(R.id.fabAdminNuevoArticulo);
 
         tvMonarcaAdmin = findViewById(R.id.tvMonarcaAdmin);
@@ -109,6 +141,20 @@ public class AdminDashboardActivity extends AppCompatActivity {
         cardKpiPropias = findViewById(R.id.cardKpiPropias);
         cardKpiRevision = findViewById(R.id.cardKpiRevision);
         cardKpiArchivadas = findViewById(R.id.cardKpiArchivadas);
+
+        LinearLayout headerToggleGrafica = findViewById(R.id.headerToggleGrafica);
+        tvToggleGraficaAdmin = findViewById(R.id.tvToggleGraficaAdmin);
+        graficaActividadAdmin = findViewById(R.id.graficaActividadAdmin);
+
+        headerToggleGrafica.setOnClickListener(v -> {
+            if (graficaActividadAdmin.getVisibility() == View.VISIBLE) {
+                graficaActividadAdmin.setVisibility(View.GONE);
+                tvToggleGraficaAdmin.setText("[Mostrar ▼]");
+            } else {
+                graficaActividadAdmin.setVisibility(View.VISIBLE);
+                tvToggleGraficaAdmin.setText("[Ocultar ▲]");
+            }
+        });
 
         etBuscadorAdmin = findViewById(R.id.etBuscadorAdmin);
         rvAdminArticulos = findViewById(R.id.rvAdminArticulos);
@@ -137,11 +183,25 @@ public class AdminDashboardActivity extends AppCompatActivity {
             public void onCambiarArchivo(ArticuloDTO articulo, boolean yaEstaArchivado) {
                 confirmarCambioEstadoArchivo(articulo, yaEstaArchivado);
             }
+
+            @Override
+            public void onEliminar(ArticuloDTO articulo) {
+                confirmarEliminacionArticulo(articulo);
+            }
         });
         rvAdminArticulos.setAdapter(adapter);
 
         btnVolverAdmin.setOnClickListener(v -> finish());
         btnSincronizarAdmin.setOnClickListener(v -> sincronizarConServidor());
+
+        // CU13 - Asignar Rol a Usuario
+        btnAdminGestionUsuarios.setOnClickListener(v -> {
+            Intent intent = new Intent(AdminDashboardActivity.this, GestionUsuariosActivity.class);
+            startActivity(intent);
+        });
+
+        // CU15 - Exportar Catálogo de Datos
+        btnAdminExportarJson.setOnClickListener(v -> iniciarExportacionCatalogo());
 
         fabAdminNuevoArticulo.setOnClickListener(v -> {
             Intent intent = new Intent(AdminDashboardActivity.this, NuevoArticuloActivity.class);
@@ -197,8 +257,10 @@ public class AdminDashboardActivity extends AppCompatActivity {
                 if (response.isSuccessful() && response.body() != null && response.body().getArticulos() != null) {
                     listaArticulosCache = response.body().getArticulos();
                     actualizarContadoresKpi();
+                    graficaActividadAdmin.actualizarDatos(listaArticulosCache);
                     aplicarFiltrosYBusqueda();
                 } else {
+                    graficaActividadAdmin.mostrarErrorAnalitico();
                     Toast.makeText(
                             AdminDashboardActivity.this,
                             "Fallo al sincronizar con la Cámara del Rey (" + response.code() + ")",
@@ -210,6 +272,9 @@ public class AdminDashboardActivity extends AppCompatActivity {
             @Override
             public void onFailure(@NonNull Call<ArticulosListResponse> call, @NonNull Throwable t) {
                 progressAdmin.setVisibility(View.GONE);
+                if (listaArticulosCache.isEmpty()) {
+                    graficaActividadAdmin.mostrarErrorAnalitico();
+                }
                 Toast.makeText(
                         AdminDashboardActivity.this,
                         "Fallo de red en Hallownest: " + t.getMessage(),
@@ -296,10 +361,11 @@ public class AdminDashboardActivity extends AppCompatActivity {
         tvAdminEmpty.setVisibility(filtrados.isEmpty() ? View.VISIBLE : View.GONE);
     }
 
+    // ── CU14: Archivar Artículo (Borrado Lógico) ───────────────────────────────
     private void confirmarCambioEstadoArchivo(ArticuloDTO articulo, boolean yaEstaArchivado) {
         String tituloDialogo = yaEstaArchivado
                 ? "Restaurar Crónica del Vacío"
-                : "Confirmar Sello al Vacío";
+                : "Confirmar Sello al Vacío (CU14)";
         String mensajeDialogo = yaEstaArchivado
                 ? "¿Deseas restaurar \"" + articulo.getTitulo() + "\" y publicarla nuevamente en el Diario de Hallownest?"
                 : "¿Deseas enviar \"" + articulo.getTitulo() + "\" al Vacío (archivar)?\nDejará de ser visible en el Diario general de Hallownest.";
@@ -327,6 +393,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
                 articulo.getDescripcion(),
                 articulo.getContenido(),
                 articulo.getImagen(),
+                articulo.getVideo(),
                 nuevoEstado
         );
 
@@ -342,11 +409,11 @@ public class AdminDashboardActivity extends AppCompatActivity {
                             Toast.makeText(AdminDashboardActivity.this, msg, Toast.LENGTH_SHORT).show();
                             sincronizarConServidor();
                         } else {
-                            Toast.makeText(
-                                    AdminDashboardActivity.this,
-                                    "Fallo al comunicar con el santuario (" + response.code() + ")",
-                                    Toast.LENGTH_LONG
-                            ).show();
+                            try {
+                                RetrofitClient.procesarRespuestaError(response);
+                            } catch (ErrorConsumoAPIException ex) {
+                                Toast.makeText(AdminDashboardActivity.this, ex.getMessage(), Toast.LENGTH_LONG).show();
+                            }
                         }
                     }
 
@@ -360,5 +427,119 @@ public class AdminDashboardActivity extends AppCompatActivity {
                         ).show();
                     }
                 });
+    }
+
+    // ── CU04: Eliminar Artículo (Borrado Definitivo) ───────────────────────────
+    private void confirmarEliminacionArticulo(ArticuloDTO articulo) {
+        new AlertDialog.Builder(this)
+                .setTitle("Eliminar Crónica Definitivamente (CU04)")
+                .setMessage("¿Deseas eliminar permanentemente la crónica \"" + articulo.getTitulo() + "\" del catálogo?\n\nEsta acción es irreversible.")
+                .setPositiveButton("Eliminar", (dialog, which) -> ejecutarEliminacionREST(articulo))
+                .setNegativeButton("Cancelar", null)
+                .show();
+    }
+
+    private void ejecutarEliminacionREST(ArticuloDTO articulo) {
+        if (articulo.getId() == null) return;
+
+        progressAdmin.setVisibility(View.VISIBLE);
+
+        ArticuloClient client = RetrofitClient.getClient().create(ArticuloClient.class);
+        client.eliminarArticulo(sessionManager.getBearerToken(), articulo.getId())
+                .enqueue(new Callback<Void>() {
+                    @Override
+                    public void onResponse(@NonNull Call<Void> call, @NonNull Response<Void> response) {
+                        progressAdmin.setVisibility(View.GONE);
+                        if (response.isSuccessful()) {
+                            Toast.makeText(
+                                    AdminDashboardActivity.this,
+                                    "Crónica eliminada permanentemente del catálogo.",
+                                    Toast.LENGTH_LONG
+                            ).show();
+                            sincronizarConServidor();
+                        } else {
+                            try {
+                                RetrofitClient.procesarRespuestaError(response);
+                            } catch (ErrorConsumoAPIException ex) {
+                                Toast.makeText(AdminDashboardActivity.this, ex.getMessage(), Toast.LENGTH_LONG).show();
+                            }
+                        }
+                    }
+
+                    @Override
+                    public void onFailure(@NonNull Call<Void> call, @NonNull Throwable t) {
+                        progressAdmin.setVisibility(View.GONE);
+                        Toast.makeText(
+                                AdminDashboardActivity.this,
+                                "Error al eliminar el registro: " + t.getMessage(),
+                                Toast.LENGTH_LONG
+                        ).show();
+                    }
+                });
+    }
+
+    // ── CU15: Exportar Catálogo de Datos (.JSON) ───────────────────────────────
+    private void iniciarExportacionCatalogo() {
+        String fecha = new SimpleDateFormat("yyyyMMdd_HHmm", Locale.getDefault()).format(new Date());
+        String nombreSugerido = "void_archives_catalogo_" + fecha + ".json";
+        exportadorJsonLauncher.launch(nombreSugerido);
+    }
+
+    private void descargarYGuardarCatalogoJSON(Uri uriDestino) {
+        progressAdmin.setVisibility(View.VISIBLE);
+
+        ArticuloClient client = RetrofitClient.getClient().create(ArticuloClient.class);
+        client.obtenerArticulos().enqueue(new Callback<ArticulosListResponse>() {
+            @Override
+            public void onResponse(@NonNull Call<ArticulosListResponse> call, @NonNull Response<ArticulosListResponse> response) {
+                progressAdmin.setVisibility(View.GONE);
+                if (response.isSuccessful() && response.body() != null && response.body().getArticulos() != null) {
+                    List<ArticuloDTO> todos = response.body().getArticulos();
+                    escribirJsonEnDiscoLocal(uriDestino, response.body(), todos.size());
+                } else {
+                    Toast.makeText(
+                            AdminDashboardActivity.this,
+                            "No se pudo recuperar el catálogo para exportar (" + response.code() + ")",
+                            Toast.LENGTH_LONG
+                    ).show();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ArticulosListResponse> call, @NonNull Throwable t) {
+                progressAdmin.setVisibility(View.GONE);
+                Toast.makeText(
+                        AdminDashboardActivity.this,
+                        "Fallo de red al recuperar catálogo: " + t.getMessage(),
+                        Toast.LENGTH_LONG
+                ).show();
+            }
+        });
+    }
+
+    private void escribirJsonEnDiscoLocal(Uri uriDestino, ArticulosListResponse payloadCompleto, int cantidadRegistros) {
+        try (OutputStream os = getContentResolver().openOutputStream(uriDestino)) {
+            if (os == null) {
+                throw new IOException("No se pudo abrir el flujo de escritura en la ruta seleccionada.");
+            }
+            Gson gsonPretty = new GsonBuilder().setPrettyPrinting().create();
+            String jsonContenido = gsonPretty.toJson(payloadCompleto);
+            os.write(jsonContenido.getBytes(StandardCharsets.UTF_8));
+            os.flush();
+
+            new AlertDialog.Builder(this)
+                    .setTitle("Respaldo Completado (CU15)")
+                    .setMessage("El catálogo íntegro de Void Archives se exportó exitosamente en formato .JSON.\n\n"
+                            + "Total de registros exportados: " + cantidadRegistros + " crónicas (incluyendo activas y archivadas con sus metadatos).")
+                    .setPositiveButton("Aceptar", null)
+                    .show();
+        } catch (IOException ex) {
+            // CU15 - EX01: Falla de escritura o permisos locales de disco
+            Toast.makeText(
+                    this,
+                    "Error de almacenamiento local al escribir el archivo .json: " + ex.getMessage(),
+                    Toast.LENGTH_LONG
+            ).show();
+        }
     }
 }

@@ -80,7 +80,47 @@
                 app:backgroundTint="@null" />
         </LinearLayout>
 
-        <!-- Cuadrícula 2x2 de Tarjetas KPI Interactivas -->
+        <!-- Barra de Utilidades Administrativas: Gestión de Usuarios (CU13) y Exportar Catálogo JSON (CU15) -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/btnAdminGestionUsuarios"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_boton_primario"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="👥 Gestión Usuarios"
+                android:textAllCaps="false"
+                android:textColor="@color/acento_oro"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                app:backgroundTint="@null" />
+
+            <Button
+                android:id="@+id/btnAdminExportarJson"
+                android:layout_width="0dp"
+                android:layout_height="36dp"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_boton_primario"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp"
+                android:text="📥 Exportar Catálogo JSON"
+                android:textAllCaps="false"
+                android:textColor="@color/acento_verde"
+                android:textSize="11sp"
+                android:textStyle="bold"
+                app:backgroundTint="@null" />
+        </LinearLayout>
+
+        <!-- Cuadrícula 2x2 de Tarjetas KPI Interactivas (CU09) -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -221,6 +261,51 @@
                     android:textSize="22sp"
                     android:textStyle="bold" />
             </LinearLayout>
+        </LinearLayout>
+
+        <!-- Panel de Gráfica Visual de Actividad en Tiempo Real (CU09) -->
+        <LinearLayout
+            android:id="@+id/panelContenedorGrafica"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:background="@drawable/bg_panel_piedra"
+            android:orientation="vertical"
+            android:padding="10dp">
+
+            <LinearLayout
+                android:id="@+id/headerToggleGrafica"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="📊 GRÁFICA DE ACTIVIDAD POR CATEGORÍA (CU09)"
+                    android:textColor="@color/acento_oro"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tvToggleGraficaAdmin"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="4dp"
+                    android:text="[Ocultar ▲]"
+                    android:textColor="@color/acento_alma"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <com.voidarchives.view.GraficaActividadView
+                android:id="@+id/graficaActividadAdmin"
+                android:layout_width="match_parent"
+                android:layout_height="135dp"
+                android:layout_marginTop="4dp" />
         </LinearLayout>
 
         <!-- Barra de Búsqueda de Inspección -->

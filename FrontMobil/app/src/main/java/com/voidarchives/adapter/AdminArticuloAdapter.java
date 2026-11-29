@@ -23,6 +23,7 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
         void onInspeccionar(ArticuloDTO articulo);
         void onEditar(ArticuloDTO articulo);
         void onCambiarArchivo(ArticuloDTO articulo, boolean yaEstaArchivado);
+        void onEliminar(ArticuloDTO articulo);
     }
 
     private final Context context;
@@ -69,7 +70,6 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
         String estado = art.getEstado() != null ? art.getEstado() : "EnBorrador";
         holder.tvAdminEstado.setText(estado.toUpperCase());
 
-        // Color del estado según las reglas de la Cámara del Rey (AdminDashboardFrame)
         int colorEstado;
         if ("Publicado".equalsIgnoreCase(estado)) {
             colorEstado = ContextCompat.getColor(context, R.color.acento_alma);
@@ -88,7 +88,7 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
             holder.btnAdminArchivar.setTextColor(ContextCompat.getColor(context, R.color.acento_verde));
         } else {
             holder.btnAdminArchivar.setText("⊗ Al Vacío");
-            holder.btnAdminArchivar.setTextColor(ContextCompat.getColor(context, R.color.acento_rojo));
+            holder.btnAdminArchivar.setTextColor(ContextCompat.getColor(context, R.color.acento_infeccion));
         }
 
         holder.itemView.setOnClickListener(v -> {
@@ -105,6 +105,10 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
 
         holder.btnAdminArchivar.setOnClickListener(v -> {
             if (listener != null) listener.onCambiarArchivo(art, yaArchivado);
+        });
+
+        holder.btnAdminEliminar.setOnClickListener(v -> {
+            if (listener != null) listener.onEliminar(art);
         });
     }
 
@@ -123,6 +127,7 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
         Button btnAdminInspeccionar;
         Button btnAdminEditar;
         Button btnAdminArchivar;
+        Button btnAdminEliminar;
 
         AdminViewHolder(@NonNull View itemView) {
             super(itemView);
@@ -135,6 +140,7 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
             btnAdminInspeccionar = itemView.findViewById(R.id.btnAdminInspeccionar);
             btnAdminEditar = itemView.findViewById(R.id.btnAdminEditar);
             btnAdminArchivar = itemView.findViewById(R.id.btnAdminArchivar);
+            btnAdminEliminar = itemView.findViewById(R.id.btnAdminEliminar);
         }
     }
 }
