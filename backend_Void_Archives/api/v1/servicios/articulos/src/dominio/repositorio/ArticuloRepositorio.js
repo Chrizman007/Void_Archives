@@ -47,6 +47,14 @@ const ArticuloRepository = {
     }
   },
 
+  eliminarPorId: async (id) => {
+    try {
+      return await Articulo.findByIdAndDelete(id);
+    } catch (error) {
+      throw new ErrorBaseDeDatosException('No se pudo eliminar el artículo.');
+    }
+  },
+
   incrementarVistas: async (id) => {
     try {
       return await Articulo.findByIdAndUpdate(id, { $inc: { vistas: 1 } }, { new: true });
@@ -60,6 +68,14 @@ const ArticuloRepository = {
       return await Articulo.findByIdAndUpdate(id, { imagen: nombreImagen }, { new: true });
     } catch (error) {
       throw new ErrorBaseDeDatosException('No se pudo vincular la imagen al artículo.');
+    }
+  },
+
+  actualizarVideo: async (id, nombreVideo) => {
+    try {
+      return await Articulo.findByIdAndUpdate(id, { video: nombreVideo }, { new: true });
+    } catch (error) {
+      throw new ErrorBaseDeDatosException('No se pudo vincular el video al artículo.');
     }
   }
 };

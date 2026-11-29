@@ -12,6 +12,7 @@ services:
       - '50051:50051'
     volumes:
       - ./servicios/articulos/public/imagenes:/app/public/imagenes
+      - ./servicios/articulos/public/videos:/app/public/videos
     restart: unless-stopped
 
   usuarios:

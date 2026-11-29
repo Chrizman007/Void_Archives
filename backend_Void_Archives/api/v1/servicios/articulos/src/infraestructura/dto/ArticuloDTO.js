@@ -8,6 +8,7 @@ class ArticuloDTO {
     this.estado = modeloMongoose.estado;
     this.vistas = modeloMongoose.vistas;
     this.imagen = modeloMongoose.imagen || '';
+    this.video = modeloMongoose.video || '';
     this.autorId = modeloMongoose.autorId;
     this.autor = modeloMongoose.autor || 'Desconocido';
     this.fechaCreacion = modeloMongoose.createdAt;

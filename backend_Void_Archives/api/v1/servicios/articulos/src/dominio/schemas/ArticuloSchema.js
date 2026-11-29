@@ -37,6 +37,10 @@ const articuloSchema = new mongoose.Schema({
     type: String,
     default: ''
   },
+  video: {
+    type: String,
+    default: ''
+  },
   autorId: {
     type: mongoose.Schema.Types.ObjectId,
     required: [true, 'El ID del autor es obligatorio']

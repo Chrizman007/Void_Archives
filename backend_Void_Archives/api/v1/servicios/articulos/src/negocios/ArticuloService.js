@@ -120,6 +120,19 @@ const ArticuloLogicService = {
 
     const articuloActualizado = await ArticuloRepository.actualizar(id, datos);
     return new ArticuloDTO(articuloActualizado);
+  },
+
+  eliminarArticulo: async (id) => {
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      throw new FormatoIdInvalidoException();
+    }
+
+    const articuloEliminado = await ArticuloRepository.eliminarPorId(id);
+    if (!articuloEliminado) {
+      throw new DocumentoNoEncontradoException(id);
+    }
+
+    return true;
   }
 };
 
@@ -212,6 +225,23 @@ router.put('/:id', verificarPermisos(['administrador']), async (req, res) => {
 
 /**
  * @swagger
+ * /articulos/{id}:
+ *   delete:
+ *     summary: Elimina permanentemente un artículo del catálogo (CU04 - Solo Administradores)
+ */
+router.delete('/:id', verificarPermisos(['administrador']), async (req, res) => {
+  try {
+    await ArticuloLogicService.eliminarArticulo(req.params.id);
+    res.status(200).json({
+      message: 'Artículo eliminado permanentemente del catálogo.'
+    });
+  } catch (error) {
+    manejarExcepcionHTTP(error, res);
+  }
+});
+
+/**
+ * @swagger
  * /articulos/{id}/imagen:
  *   post:
  *     summary: Sube y vincula una imagen desde el cliente móvil a un artículo (Protegido - Requiere Token)
@@ -240,6 +270,46 @@ router.post('/:id/imagen', verificarPermisos(['administrador']), async (req, res
 
     res.status(200).json({
       message: 'Reliquia multimedia guardada exitosamente',
+      articulo: articuloActualizado ? new ArticuloDTO(articuloActualizado) : null
+    });
+  } catch (error) {
+    manejarExcepcionHTTP(error, res);
+  }
+});
+
+/**
+ * @swagger
+ * /articulos/{id}/video:
+ *   post:
+ *     summary: Sube y vincula un archivo de video MP4 desde el cliente móvil a un artículo (Protegido - Requiere Token)
+ */
+router.post('/:id/video', verificarPermisos(['administrador']), async (req, res) => {
+  try {
+    const { nombreArchivo, videoBase64 } = req.body;
+    if (!nombreArchivo || !videoBase64) {
+      return res.status(400).json({
+        error: 'CamposRequeridosFaltantesException',
+        message: 'Se requiere nombreArchivo y videoBase64.'
+      });
+    }
+
+    const directorioVideos = path.join(__dirname, '../../public/videos');
+    if (!fs.existsSync(directorioVideos)) {
+      fs.mkdirSync(directorioVideos, { recursive: true });
+    }
+
+    let nombreSeguro = nombreArchivo.replace(/[^a-zA-Z0-9.\-_]/g, '_');
+    if (!nombreSeguro.toLowerCase().endsWith('.mp4')) {
+      nombreSeguro += '.mp4';
+    }
+    const rutaDestino = path.join(directorioVideos, nombreSeguro);
+    const bufferVideo = Buffer.from(videoBase64, 'base64');
+
+    fs.writeFileSync(rutaDestino, bufferVideo);
+    const articuloActualizado = await ArticuloRepository.actualizarVideo(req.params.id, nombreSeguro);
+
+    res.status(200).json({
+      message: 'Video multimedia guardado exitosamente',
       articulo: articuloActualizado ? new ArticuloDTO(articuloActualizado) : null
     });
   } catch (error) {
@@ -276,7 +346,7 @@ async function startServer() {
   });
 
   const app = express();
-  app.use(express.json({ limit: '25mb' }));
+  app.use(express.json({ limit: '50mb' }));
   app.use(cors());
 
   const directorioImagenes = path.join(__dirname, '../../public/imagenes');
@@ -284,6 +354,12 @@ async function startServer() {
     fs.mkdirSync(directorioImagenes, { recursive: true });
   }
   app.use('/articulos/public/imagenes', express.static(directorioImagenes));
+
+  const directorioVideos = path.join(__dirname, '../../public/videos');
+  if (!fs.existsSync(directorioVideos)) {
+    fs.mkdirSync(directorioVideos, { recursive: true });
+  }
+  app.use('/articulos/public/videos', express.static(directorioVideos));
 
   app.use('/articulos', router);
   app.use(globalErrorMiddleware);
