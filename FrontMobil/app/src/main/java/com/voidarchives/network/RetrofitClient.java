@@ -6,9 +6,25 @@ import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import com.voidarchives.exception.ErrorConsumoAPIException;
 
+import java.io.BufferedReader;
 import java.io.IOException;
-import java.net.ConnectException;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.Inet4Address;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.net.NetworkInterface;
+import java.net.Socket;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.HttpUrl;
 import okhttp3.Interceptor;
@@ -20,18 +36,27 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class RetrofitClient {
 
-    // 1. Por cable USB (adb reverse tcp:3000 tcp:3000)
-    private static final String HOST_USB = "127.0.0.1";
-    // 2. Respaldo automático por Wi-Fi local de tu PC
-    private static final String HOST_WIFI = "192.168.1.51";
-    // 3. Respaldo automático por Hotspot de Windows
+    private static final int PORT_GATEWAY = 3000;
+
+    // 1. Prioridad Principal: Servidor en la nube AWS EC2
+    private static final String HOST_AWS = "18.191.176.179";
+    // 2. Respaldo Wi-Fi actual de la Laptop (Máquina Virtual VoidArchives-Server)
+    private static final String HOST_WIFI_ACTUAL = "192.168.1.130";
+    // 3. Respaldo Hotspot de Windows
     private static final String HOST_HOTSPOT = "192.168.137.1";
+    // 4. Respaldo Wi-Fi secundario
+    private static final String HOST_WIFI_ALT = "192.168.1.51";
+    // 5. Respaldo por cable USB (adb reverse tcp:3000 tcp:3000)
+    private static final String HOST_USB = "127.0.0.1";
 
-    private static final String IP_EMULADOR = "http://10.0.2.2:3000/";
-    private static final String IP_PC_PRINCIPAL = "http://" + HOST_USB + ":3000/";
+    private static final String IP_AWS_PRINCIPAL = "http://" + HOST_AWS + ":" + PORT_GATEWAY + "/";
 
-    public static final String BASE_URL = esEmulador() ? IP_EMULADOR : IP_PC_PRINCIPAL;
-    private static volatile String hostActivo = esEmulador() ? "10.0.2.2" : HOST_USB;
+    public static final String BASE_URL = IP_AWS_PRINCIPAL;
+    private static volatile String hostActivo = HOST_AWS;
+    private static volatile boolean hostConfirmado = false;
+    private static volatile long ultimaRevisionAwsMs = 0L;
+    private static final long INTERVALO_REVISION_AWS_MS = 180_000L; // 3 minutos
+
     private static Retrofit retrofit = null;
     private static OkHttpClient okHttpClientInstance = null;
 
@@ -48,44 +73,194 @@ public class RetrofitClient {
                 || Build.PRODUCT.contains("sdk");
     }
 
+    /**
+     * Verifica rápidamente si un host tiene activo el API Gateway de Void Archives en el puerto 3000.
+     */
+    private static boolean verificarGatewayDisponible(String host, int timeoutMs) {
+        try (Socket socket = new Socket()) {
+            socket.connect(new InetSocketAddress(host, PORT_GATEWAY), timeoutMs);
+        } catch (IOException e) {
+            return false;
+        }
+
+        HttpURLConnection conn = null;
+        try {
+            URL url = new URL("http://" + host + ":" + PORT_GATEWAY + "/health");
+            conn = (HttpURLConnection) url.openConnection();
+            conn.setRequestMethod("GET");
+            conn.setConnectTimeout(timeoutMs);
+            conn.setReadTimeout(timeoutMs);
+            if (conn.getResponseCode() == 200) {
+                try (BufferedReader br = new BufferedReader(new InputStreamReader(conn.getInputStream()))) {
+                    StringBuilder sb = new StringBuilder();
+                    String line;
+                    while ((line = br.readLine()) != null) {
+                        sb.append(line);
+                    }
+                    return sb.toString().contains("Void Archives") || sb.toString().contains("\"ok\"");
+                }
+            }
+        } catch (IOException ignored) {
+        } finally {
+            if (conn != null) {
+                conn.disconnect();
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Escanea la subred Wi-Fi o Hotspot actual del teléfono para encontrar automáticamente
+     * la laptop con la Máquina Virtual si el módem/router cambió su dirección IP.
+     */
+    private static String descubrirServidorEnSubredLocal() {
+        List<String> prefijosSubred = new ArrayList<>();
+        List<String> ipsPropias = new ArrayList<>();
+
+        try {
+            for (NetworkInterface nif : Collections.list(NetworkInterface.getNetworkInterfaces())) {
+                if (!nif.isUp() || nif.isLoopback()) continue;
+                for (InetAddress addr : Collections.list(nif.getInetAddresses())) {
+                    if (addr instanceof Inet4Address && !addr.isLoopbackAddress()) {
+                        String ip = addr.getHostAddress();
+                        if (ip != null && (ip.startsWith("192.168.") || ip.startsWith("10.") || ip.startsWith("172."))) {
+                            ipsPropias.add(ip);
+                            int ultimoPunto = ip.lastIndexOf('.');
+                            if (ultimoPunto > 0) {
+                                String prefijo = ip.substring(0, ultimoPunto + 1);
+                                if (!prefijosSubred.contains(prefijo)) {
+                                    prefijosSubred.add(prefijo);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+        }
+
+        if (prefijosSubred.isEmpty()) {
+            return null;
+        }
+
+        AtomicReference<String> encontrado = new AtomicReference<>(null);
+        ExecutorService pool = Executors.newFixedThreadPool(36);
+        List<Callable<Void>> tareas = new ArrayList<>();
+
+        for (String prefijo : prefijosSubred) {
+            for (int i = 1; i <= 254; i++) {
+                final String ipCandidata = prefijo + i;
+                if (ipsPropias.contains(ipCandidata)) continue;
+                tareas.add(() -> {
+                    if (encontrado.get() == null && verificarGatewayDisponible(ipCandidata, 350)) {
+                        encontrado.compareAndSet(null, ipCandidata);
+                    }
+                    return null;
+                });
+            }
+        }
+
+        try {
+            List<Future<Void>> futuros = pool.invokeAll(tareas, 2500, TimeUnit.MILLISECONDS);
+            for (Future<Void> f : futuros) {
+                if (!f.isDone()) f.cancel(true);
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        } finally {
+            pool.shutdownNow();
+        }
+
+        return encontrado.get();
+    }
+
+    /**
+     * Resuelve el mejor servidor disponible respetando siempre la prioridad:
+     * 1) AWS EC2 -> 2) Laptop/VM por Wi-Fi o Hotspot -> 3) USB -> 4) Autodescubrimiento en subred.
+     */
+    private static synchronized String resolverHostOptimo(boolean forzarBusqueda) {
+        long ahora = System.currentTimeMillis();
+
+        if (!forzarBusqueda && hostConfirmado) {
+            // Si estamos en un respaldo local y ya pasaron 3 minutos, verificamos rápido si AWS volvió
+            if (!HOST_AWS.equals(hostActivo) && (ahora - ultimaRevisionAwsMs > INTERVALO_REVISION_AWS_MS)) {
+                ultimaRevisionAwsMs = ahora;
+                if (verificarGatewayDisponible(HOST_AWS, 1200)) {
+                    hostActivo = HOST_AWS;
+                }
+            }
+            return hostActivo;
+        }
+
+        ultimaRevisionAwsMs = ahora;
+
+        // 1. Intentar primero AWS EC2
+        if (verificarGatewayDisponible(HOST_AWS, 1400)) {
+            hostActivo = HOST_AWS;
+            hostConfirmado = true;
+            return hostActivo;
+        }
+
+        // 2. Intentar IPs conocidas de la Laptop / Máquina Virtual (USB primero, luego Wi-Fi y Hotspot)
+        String[] respaldosConocidos = esEmulador()
+                ? new String[]{"10.0.2.2", HOST_WIFI_ACTUAL}
+                : new String[]{HOST_USB, HOST_WIFI_ACTUAL, HOST_HOTSPOT, HOST_WIFI_ALT};
+
+        for (String candidato : respaldosConocidos) {
+            if (verificarGatewayDisponible(candidato, 650)) {
+                hostActivo = candidato;
+                hostConfirmado = true;
+                return hostActivo;
+            }
+        }
+
+        // 3. Autodescubrimiento en la red Wi-Fi / Hotspot actual por si cambió la IP de la laptop
+        String ipDescubierta = descubrirServidorEnSubredLocal();
+        if (ipDescubierta != null) {
+            hostActivo = ipDescubierta;
+            hostConfirmado = true;
+            return hostActivo;
+        }
+
+        hostConfirmado = false;
+        return hostActivo;
+    }
+
     public static synchronized OkHttpClient getOkHttpClient() {
         if (okHttpClientInstance == null) {
             Interceptor failoverInterceptor = chain -> {
                 Request original = chain.request();
-                if (esEmulador()) {
-                    return chain.proceed(original);
-                }
 
-                String[] candidatos = new String[]{HOST_USB, HOST_WIFI, HOST_HOTSPOT};
-                IOException ultimoError = null;
+                String hostElegido = resolverHostOptimo(false);
+                HttpUrl urlPrimaria = original.url().newBuilder()
+                        .host(hostElegido)
+                        .port(PORT_GATEWAY)
+                        .build();
+                Request intentoPrimario = original.newBuilder().url(urlPrimaria).build();
 
-                for (String host : candidatos) {
-                    HttpUrl nuevaUrl = original.url().newBuilder()
-                            .host(host)
-                            .port(3000)
-                            .build();
-                    Request intento = original.newBuilder().url(nuevaUrl).build();
-                    try {
-                        okhttp3.Response resp = chain.proceed(intento);
-                        hostActivo = host;
-                        return resp;
-                    } catch (ConnectException e) {
-                        ultimoError = e;
-                    } catch (IOException e) {
-                        ultimoError = e;
+                try {
+                    return chain.proceed(intentoPrimario);
+                } catch (IOException primerError) {
+                    // Si la conexión activa se cayó (ej. cambiaste de Wi-Fi a Hotspot), redescubrimos al instante
+                    hostConfirmado = false;
+                    String hostAlterno = resolverHostOptimo(true);
+                    if (!hostAlterno.equals(hostElegido)) {
+                        HttpUrl urlAlterna = original.url().newBuilder()
+                                .host(hostAlterno)
+                                .port(PORT_GATEWAY)
+                                .build();
+                        Request intentoAlterno = original.newBuilder().url(urlAlterna).build();
+                        return chain.proceed(intentoAlterno);
                     }
+                    throw primerError;
                 }
-                if (ultimoError != null) {
-                    throw ultimoError;
-                }
-                return chain.proceed(original);
             };
 
             okHttpClientInstance = new OkHttpClient.Builder()
                     .addInterceptor(failoverInterceptor)
-                    .connectTimeout(5, TimeUnit.SECONDS)
-                    .readTimeout(15, TimeUnit.SECONDS)
-                    .writeTimeout(15, TimeUnit.SECONDS)
+                    .connectTimeout(6, TimeUnit.SECONDS)
+                    .readTimeout(30, TimeUnit.SECONDS)
+                    .writeTimeout(30, TimeUnit.SECONDS)
                     .build();
         }
         return okHttpClientInstance;
@@ -103,7 +278,7 @@ public class RetrofitClient {
     }
 
     public static String getBaseUrlActiva() {
-        return "http://" + hostActivo + ":3000/";
+        return "http://" + hostActivo + ":" + PORT_GATEWAY + "/";
     }
 
     /**
@@ -120,7 +295,7 @@ public class RetrofitClient {
         if (limpia.startsWith("/")) {
             limpia = limpia.substring(1);
         }
-        return "http://" + hostActivo + ":3000/articulos/public/imagenes/" + limpia;
+        return "http://" + hostActivo + ":" + PORT_GATEWAY + "/articulos/public/imagenes/" + limpia;
     }
 
     /**
@@ -137,7 +312,7 @@ public class RetrofitClient {
         if (limpia.startsWith("/")) {
             limpia = limpia.substring(1);
         }
-        return "http://" + hostActivo + ":3000/articulos/public/videos/" + limpia;
+        return "http://" + hostActivo + ":" + PORT_GATEWAY + "/articulos/public/videos/" + limpia;
     }
 
     public static <T> void procesarRespuestaError(Response<T> response) throws ErrorConsumoAPIException {
