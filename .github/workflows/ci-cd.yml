@@ -154,6 +154,7 @@ jobs:
             git pull --ff-only origin main
             cd backend_Void_Archives/api/v1
             sudo docker compose up -d --build --remove-orphans
+            sudo docker compose restart nginx
             sudo docker image prune -f
             sudo docker compose ps
           EOF
@@ -168,12 +169,19 @@ jobs:
           fi
 
           echo "Verificando salud del API Gateway en http://${AWS_HOST}:3000/health ..."
-          HEALTH_JSON=$(curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-connrefused "http://${AWS_HOST}:3000/health")
+          HEALTH_JSON=$(curl --fail --silent --show-error --retry 8 --retry-delay 4 --retry-connrefused "http://${AWS_HOST}:3000/health")
           echo "Respuesta /health: $HEALTH_JSON"
 
-          echo "Verificando conexión con catálogo en http://${AWS_HOST}:3000/articulos ..."
-          HTTP_CODE=$(curl --silent --output /tmp/articulos.json --write-out "%{http_code}" "http://${AWS_HOST}:3000/articulos")
-          echo "Código HTTP /articulos: $HTTP_CODE"
+          echo "Esperando arranque de microservicios y conexión a MongoDB Atlas en http://${AWS_HOST}:3000/articulos ..."
+          HTTP_CODE="000"
+          for intento in $(seq 1 10); do
+            HTTP_CODE=$(curl --silent --output /tmp/articulos.json --write-out "%{http_code}" "http://${AWS_HOST}:3000/articulos" || echo "000")
+            echo "Intento ${intento}/10 -> Código HTTP /articulos: $HTTP_CODE"
+            if [ "$HTTP_CODE" = "200" ]; then
+              break
+            fi
+            sleep 4
+          done
           if [ "$HTTP_CODE" != "200" ]; then
             echo "Error en Smoke Test: código HTTP inesperado $HTTP_CODE"
             exit 1
