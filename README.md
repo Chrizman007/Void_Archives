@@ -1,11 +1,19 @@
 # VOID ARCHIVES
 
-Sistema distribuido basado en microservicios y cliente móvil nativo Android (Java) para la gestión y consulta del archivo de crónicas **Void Archives**.
+[![CI/CD Pipeline - Void Archives](https://github.com/Chrizman007/Void_Archives/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Chrizman007/Void_Archives/actions/workflows/ci-cd.yml)
+![Versión](https://img.shields.io/github/v/tag/Chrizman007/Void_Archives?label=versi%C3%B3n&color=6f42c1)
+![Docker Compose](https://img.shields.io/badge/Docker_Compose-Microservicios-2496ED?logo=docker&logoColor=white)
+![AWS EC2](https://img.shields.io/badge/AWS_EC2-Producci%C3%B3n-FF9900?logo=amazonwebservices&logoColor=white)
+![Android Nativo](https://img.shields.io/badge/Android-Java_SDK_37-3DDC84?logo=android&logoColor=white)
+
+Sistema distribuido basado en microservicios (SOA) y cliente móvil nativo Android (Java) para la gestión, preservación multimedia y consulta del archivo de crónicas **Void Archives**.
 
 ## Arquitectura del Proyecto
 
 ```text
 Void_Archives/
+├── .github/workflows/
+│   └── ci-cd.yml                   # Pipeline automatizado CI/CD (GitHub Actions -> AWS EC2 & Releases APK)
 ├── backend_Void_Archives/          # Backend SOA / Microservicios + API Gateway
 │   └── api/v1/
 │       ├── nginx/                  # API Gateway (Nginx en puerto 3000)
@@ -16,6 +24,24 @@ Void_Archives/
 │       └── docker-compose.yml      # Orquestación de contenedores
 └── FrontMobil/                     # Cliente Móvil Nativo Android (Java, XML, Retrofit 2, Glide, VideoView)
 ```
+
+## Pipeline CI/CD (GitHub Actions + AWS EC2)
+
+El repositorio cuenta con integración y despliegue continuo automatizado en [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml):
+
+```mermaid
+flowchart LR
+    PUSH["Push / Tag v* en main"] --> CIB["1. CI Backend SOA\nPruebas Node.js + Build Docker"]
+    PUSH --> CIA["2. CI Android\nJUnit + Compilación VoidArchives.apk"]
+    CIB --> CDAWS["3. CD AWS EC2\nDespliegue SSH + Docker Compose + Smoke Test HTTP"]
+    CIA --> CDAWS
+    CDAWS --> REL["4. GitHub Release\nPublicación SemVer con APK adjunto"]
+```
+
+1. **`CI • Backend Microservicios & Docker`**: Instala dependencias, ejecuta las suites de pruebas unitarias y de contratos (`node --test`) en `articulos` (incluyendo contrato gRPC `media.proto`), `usuarios` (RBAC y DTOs) y `comentarios`, y valida la construcción de las imágenes con `docker compose build`.
+2. **`CI • Android App & Empaquetado APK`**: Configura JDK 25 y Android SDK, ejecuta pruebas unitarias JUnit (`./gradlew testDebugUnitTest`), compila el instalador `VoidArchives.apk` y lo almacena como artefacto descargable.
+3. **`CD • Despliegue Continuo en AWS EC2`**: Tras aprobarse ambas fases de CI, se conecta vía SSH seguro (mediante *GitHub Encrypted Secrets*: `AWS_HOST`, `AWS_USER`, `AWS_SSH_KEY`) a la instancia EC2 en producción, sincroniza `main`, reconstruye los contenedores con `docker compose up -d --build` y ejecuta *Smoke Tests* contra `/health` y `/articulos`.
+4. **`Release • Publicación Oficial SemVer`**: Al etiquetar una versión (`vX.Y.Z`), genera automáticamente el *GitHub Release* oficial adjuntando el archivo `VoidArchives.apk` listo para instalación directa.
 
 ## Historial de Versiones (SemVer)
 
@@ -29,3 +55,5 @@ Void_Archives/
 - **`v1.5.0`**: Implementación del módulo de Gestión de Usuarios y Asignación de Roles (*RBAC - CU13*) en Backend y Cliente Móvil con protección de administrador raíz.
 - **`v1.6.0`**: Integración de Gráfica Visual de Actividad por categoría (*CU09*), eliminación definitiva de crónicas (*CU04*), exportación de catálogo íntegro en `.JSON` (*CU15*) y diálogos de confirmación (*CU10*, *CU12*).
 - **`v1.7.0`**: Soporte de archivos multimedia de video `.MP4` (*CU05*) con apartado de selección y carga en el editor de crónicas y reproductor integrado en la vista de detalle.
+- **`v1.7.1`**: Actualización de dirección IP productiva en AWS EC2, optimización de *failover* automático de red e integración de iconografía oficial adaptativa.
+- **`v1.8.0`**: Implementación de pipeline automatizado CI/CD con GitHub Actions, suites de pruebas unitarias en microservicios y Android, despliegue continuo vía SSH a AWS EC2 con *Smoke Tests* y publicación automática de *Releases* con `VoidArchives.apk`.

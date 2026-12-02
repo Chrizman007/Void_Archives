@@ -1,0 +1,216 @@
+name: CI/CD Pipeline - Void Archives
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: void-archives-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ============================================================================
+  # 1. INTEGRACIÓN CONTINUA - BACKEND SOA MICROSERVICIOS & DOCKER
+  # ============================================================================
+  ci-backend:
+    name: CI • Backend Microservicios & Docker
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20 LTS
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar dependencias y ejecutar pruebas unitarias (Artículos + gRPC)
+        working-directory: backend_Void_Archives/api/v1/servicios/articulos
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+      - name: Instalar dependencias y ejecutar pruebas unitarias (Usuarios & RBAC)
+        working-directory: backend_Void_Archives/api/v1/servicios/usuarios
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+      - name: Instalar dependencias y ejecutar pruebas unitarias (Comentarios)
+        working-directory: backend_Void_Archives/api/v1/servicios/comentarios
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+
+      - name: Validar orquestación y construir imágenes Docker Compose
+        working-directory: backend_Void_Archives/api/v1
+        run: |
+          touch servicios/articulos/.env servicios/usuarios/.env servicios/comentarios/.env
+          docker compose config -q
+          docker compose build
+
+      - name: Publicar resumen de CI Backend
+        run: |
+          {
+            echo "### ✅ CI Backend SOA Completado"
+            echo "- **Microservicio Artículos (REST + gRPC):** Pruebas unitarias e imagen Docker verificadas"
+            echo "- **Microservicio Usuarios (JWT + RBAC):** Pruebas unitarias e imagen Docker verificadas"
+            echo "- **Microservicio Comentarios:** Pruebas unitarias e imagen Docker verificadas"
+            echo "- **API Gateway (Nginx):** Orquestación Docker Compose validada"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================================
+  # 2. INTEGRACIÓN CONTINUA - CLIENTE MÓVIL ANDROID NATIVO (APK)
+  # ============================================================================
+  ci-android:
+    name: CI • Android App & Empaquetado APK
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clonar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar JDK 25 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '25'
+
+      - name: Configurar Android SDK y aceptar licencias
+        uses: android-actions/setup-android@v3
+
+      - name: Aceptar licencias e instalar plataforma Android SDK 37
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.0" "build-tools;36.0.0" || true
+
+      - name: Configurar caché de Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Ejecutar pruebas unitarias JUnit (Cliente Móvil)
+        working-directory: FrontMobil
+        run: |
+          sed -i 's/\r$//' ./gradlew
+          chmod +x ./gradlew
+          ./gradlew testDebugUnitTest --no-daemon
+
+      - name: Compilar instalador VoidArchives.apk
+        working-directory: FrontMobil
+        run: |
+          ./gradlew assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk VoidArchives.apk
+          ls -lh VoidArchives.apk
+
+      - name: Subir artefacto VoidArchives.apk
+        uses: actions/upload-artifact@v4
+        with:
+          name: VoidArchives-APK
+          path: FrontMobil/VoidArchives.apk
+          if-no-files-found: error
+          retention-days: 30
+
+  # ============================================================================
+  # 3. DESPLIEGUE CONTINUO (CD) EN AWS EC2 + SMOKE TESTS POST-DESPLIEGUE
+  # ============================================================================
+  cd-aws:
+    name: CD • Despliegue Continuo en AWS EC2
+    needs: [ci-backend, ci-android]
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Desplegar microservicios en AWS EC2 vía SSH
+        env:
+          AWS_HOST: ${{ secrets.AWS_HOST }}
+          AWS_USER: ${{ secrets.AWS_USER }}
+          AWS_SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
+        run: |
+          if [ -z "$AWS_HOST" ] || [ -z "$AWS_SSH_KEY" ]; then
+            echo "::warning::Secretos AWS_HOST / AWS_SSH_KEY aún no configurados en Settings > Secrets and variables > Actions. Omitiendo conexión SSH hasta que se registren."
+            {
+              echo "### ⚠️ CD AWS EC2 Pendiente de Secretos"
+              echo "Registra \`AWS_HOST\`, \`AWS_USER\` y \`AWS_SSH_KEY\` en **Settings → Secrets and variables → Actions** para activar el despliegue automático por SSH."
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          DEPLOY_USER="${AWS_USER:-ubuntu}"
+          mkdir -p ~/.ssh
+          printf '%s\n' "$AWS_SSH_KEY" > ~/.ssh/aws_ec2.pem
+          chmod 600 ~/.ssh/aws_ec2.pem
+          ssh-keyscan -H "$AWS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+
+          ssh -i ~/.ssh/aws_ec2.pem -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${AWS_HOST}" << 'EOF'
+            set -e
+            cd ~/Void_Archives
+            git fetch --all --tags
+            git checkout main
+            git pull --ff-only origin main
+            cd backend_Void_Archives/api/v1
+            sudo docker compose up -d --build --remove-orphans
+            sudo docker image prune -f
+            sudo docker compose ps
+          EOF
+
+      - name: Smoke Test Post-Despliegue (API Gateway & MongoDB Atlas)
+        env:
+          AWS_HOST: ${{ secrets.AWS_HOST }}
+          AWS_SSH_KEY: ${{ secrets.AWS_SSH_KEY }}
+        run: |
+          if [ -z "$AWS_HOST" ] || [ -z "$AWS_SSH_KEY" ]; then
+            exit 0
+          fi
+
+          echo "Verificando salud del API Gateway en http://${AWS_HOST}:3000/health ..."
+          HEALTH_JSON=$(curl --fail --silent --show-error --retry 6 --retry-delay 5 --retry-connrefused "http://${AWS_HOST}:3000/health")
+          echo "Respuesta /health: $HEALTH_JSON"
+
+          echo "Verificando conexión con catálogo en http://${AWS_HOST}:3000/articulos ..."
+          HTTP_CODE=$(curl --silent --output /tmp/articulos.json --write-out "%{http_code}" "http://${AWS_HOST}:3000/articulos")
+          echo "Código HTTP /articulos: $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "Error en Smoke Test: código HTTP inesperado $HTTP_CODE"
+            exit 1
+          fi
+
+          {
+            echo "### 🚀 Despliegue Continuo en AWS EC2 Exitoso"
+            echo "| Parámetro | Resultado |"
+            echo "| :--- | :--- |"
+            echo "| **Servidor Destino** | \`http://${AWS_HOST}:3000\` |"
+            echo "| **Commit Desplegado** | \`${GITHUB_SHA::7}\` |"
+            echo "| **Health Check Gateway** | \`200 OK\` (\`${HEALTH_JSON}\`) |"
+            echo "| **Smoke Test Catálogo** | \`HTTP ${HTTP_CODE}\` |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # ============================================================================
+  # 4. PUBLICACIÓN AUTOMÁTICA DE RELEASE SEMVER CON APK ADJUNTO
+  # ============================================================================
+  release-apk:
+    name: Release • Publicación Oficial SemVer
+    needs: [ci-backend, ci-android, cd-aws]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Descargar artefacto VoidArchives.apk compilado en CI
+        uses: actions/download-artifact@v4
+        with:
+          name: VoidArchives-APK
+
+      - name: Publicar GitHub Release con VoidArchives.apk
+        uses: softprops/action-gh-release@v2
+        with:
+          files: VoidArchives.apk
+          generate_release_notes: true
+          make_latest: true

@@ -5,7 +5,8 @@
   "main": "src/negocios/ArticuloService.js",
   "scripts": {
     "start": "node src/negocios/ArticuloService.js",
-    "dev": "node src/negocios/ArticuloService.js"
+    "dev": "node src/negocios/ArticuloService.js",
+    "test": "node --test tests/dominio.test.js"
   },
   "keywords": [
     "void-archives",

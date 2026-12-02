@@ -5,7 +5,8 @@
   "main": "src/negocios/ComentarioService.js",
   "scripts": {
     "start": "node src/negocios/ComentarioService.js",
-    "dev": "nodemon src/negocios/ComentarioService.js"
+    "dev": "nodemon src/negocios/ComentarioService.js",
+    "test": "node --test tests/dominio.test.js"
   },
   "dependencies": {
     "cors": "^2.8.5",
