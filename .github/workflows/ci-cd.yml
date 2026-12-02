@@ -123,6 +123,9 @@ jobs:
     needs: [ci-backend, ci-android]
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
+    concurrency:
+      group: aws-ec2-production
+      cancel-in-progress: false
 
     steps:
       - name: Desplegar microservicios en AWS EC2 vía SSH
@@ -149,7 +152,7 @@ jobs:
           ssh -i ~/.ssh/aws_ec2.pem -o StrictHostKeyChecking=accept-new "${DEPLOY_USER}@${AWS_HOST}" << 'EOF'
             set -e
             cd ~/Void_Archives
-            git fetch --all --tags
+            git fetch origin main --tags --force
             git checkout main
             git pull --ff-only origin main
             cd backend_Void_Archives/api/v1
