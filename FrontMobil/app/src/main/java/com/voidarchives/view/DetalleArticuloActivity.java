@@ -1,5 +1,7 @@
 package com.voidarchives.view;
 
+
+import java.util.Locale;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -137,9 +139,9 @@ public class DetalleArticuloActivity extends AppCompatActivity {
     }
 
     private void renderizarArticulo(ArticuloDTO art) {
-        tvDetalleTitulo.setText(art.getTitulo() != null ? art.getTitulo().toUpperCase() : "");
-        tvDetalleCategoria.setText(art.getCategoria() != null ? art.getCategoria().toUpperCase() : "LORE");
-        tvDetalleEstado.setText(art.getEstado() != null ? art.getEstado().toUpperCase() : "PUBLICADO");
+        tvDetalleTitulo.setText(art.getTitulo() != null ? art.getTitulo().toUpperCase(Locale.ROOT) : "");
+        tvDetalleCategoria.setText(art.getCategoria() != null ? art.getCategoria().toUpperCase(Locale.ROOT) : "LORE");
+        tvDetalleEstado.setText(art.getEstado() != null ? art.getEstado().toUpperCase(Locale.ROOT) : "PUBLICADO");
         tvDetalleVistas.setText(art.getVistas() + " Ecos");
 
         String fechaLimpia = art.getFechaCreacion() != null ? art.getFechaCreacion().split("T")[0] : "Era remota";

@@ -7,6 +7,22 @@
     android:background="@color/fondo_abisal"
     android:padding="28dp">
 
+    <!-- Botón de Configuración Dinámica de Servidor (sin recompilación) -->
+    <Button
+        android:id="@+id/btnConfigServidorLogin"
+        android:layout_width="wrap_content"
+        android:layout_height="34dp"
+        android:background="@drawable/bg_input_piedra"
+        android:paddingStart="10dp"
+        android:paddingEnd="10dp"
+        android:text="⚙ Servidor"
+        android:textColor="@color/acento_alma"
+        android:textSize="11sp"
+        android:textStyle="bold"
+        app:backgroundTint="@null"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
     <!-- Cabecera Hallownest / Void Archives -->
     <LinearLayout
         android:id="@+id/layoutHeaderLogin"

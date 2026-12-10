@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node src/negocios/ArticuloService.js",
     "dev": "node src/negocios/ArticuloService.js",
-    "test": "node --test tests/dominio.test.js"
+    "test": "node --test tests/*.test.js",
+    "lint": "eslint src grpc tests"
+  },
+  "devDependencies": {
+    "eslint": "^9.15.0"
   },
   "keywords": [
     "void-archives",

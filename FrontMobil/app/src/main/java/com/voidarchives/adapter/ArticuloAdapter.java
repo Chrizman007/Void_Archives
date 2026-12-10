@@ -1,5 +1,7 @@
 package com.voidarchives.adapter;
 
+
+import java.util.Locale;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -88,8 +90,8 @@ public class ArticuloAdapter extends RecyclerView.Adapter<ArticuloAdapter.Articu
 
         public void bind(ArticuloDTO articulo) {
             tvTituloCard.setText(articulo.getTitulo() != null ? articulo.getTitulo() : "Sin título");
-            tvCategoriaCard.setText(articulo.getCategoria() != null ? articulo.getCategoria().toUpperCase() : "LORE");
-            tvEstadoCard.setText(articulo.getEstado() != null ? articulo.getEstado().toUpperCase() : "PUBLICADO");
+            tvCategoriaCard.setText(articulo.getCategoria() != null ? articulo.getCategoria().toUpperCase(Locale.ROOT) : "LORE");
+            tvEstadoCard.setText(articulo.getEstado() != null ? articulo.getEstado().toUpperCase(Locale.ROOT) : "PUBLICADO");
             tvDescripcionCard.setText(articulo.getDescripcion() != null ? articulo.getDescripcion() : "");
             tvVistasBadge.setText(articulo.getVistas() + " Ecos");
 

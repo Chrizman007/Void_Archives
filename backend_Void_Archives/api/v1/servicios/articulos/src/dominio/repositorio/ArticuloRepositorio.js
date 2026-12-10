@@ -8,7 +8,7 @@ const ArticuloRepository = {
   obtenerTodos: async () => {
     try {
       return await Articulo.find();
-    } catch (error) {
+    } catch (_error) {
       throw new ErrorBaseDeDatosException('No se pudieron obtener los artículos.');
     }
   },
@@ -16,7 +16,7 @@ const ArticuloRepository = {
   obtenerPorId: async (id) => {
     try {
       return await Articulo.findById(id);
-    } catch (error) {
+    } catch (_error) {
       throw new ErrorBaseDeDatosException('No se pudo recuperar el artículo solicitado.');
     }
   },
@@ -50,7 +50,7 @@ const ArticuloRepository = {
   eliminarPorId: async (id) => {
     try {
       return await Articulo.findByIdAndDelete(id);
-    } catch (error) {
+    } catch (_error) {
       throw new ErrorBaseDeDatosException('No se pudo eliminar el artículo.');
     }
   },
@@ -58,7 +58,7 @@ const ArticuloRepository = {
   incrementarVistas: async (id) => {
     try {
       return await Articulo.findByIdAndUpdate(id, { $inc: { vistas: 1 } }, { new: true });
-    } catch (error) {
+    } catch (_error) {
       throw new ErrorBaseDeDatosException('No se pudieron actualizar las vistas en el artículo solicitado.');
     }
   },
@@ -66,7 +66,7 @@ const ArticuloRepository = {
   actualizarImagen: async (id, nombreImagen) => {
     try {
       return await Articulo.findByIdAndUpdate(id, { imagen: nombreImagen }, { new: true });
-    } catch (error) {
+    } catch (_error) {
       throw new ErrorBaseDeDatosException('No se pudo vincular la imagen al artículo.');
     }
   },
@@ -74,7 +74,7 @@ const ArticuloRepository = {
   actualizarVideo: async (id, nombreVideo) => {
     try {
       return await Articulo.findByIdAndUpdate(id, { video: nombreVideo }, { new: true });
-    } catch (error) {
+    } catch (_error) {
       throw new ErrorBaseDeDatosException('No se pudo vincular el video al artículo.');
     }
   }

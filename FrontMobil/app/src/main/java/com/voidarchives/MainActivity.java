@@ -1,5 +1,7 @@
 package com.voidarchives;
 
+
+import java.util.Locale;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
@@ -25,6 +27,7 @@ import com.voidarchives.model.ArticuloDTO;
 import com.voidarchives.model.ArticulosListResponse;
 import com.voidarchives.network.ArticuloClient;
 import com.voidarchives.network.RetrofitClient;
+import com.voidarchives.util.ServerConfigHelper;
 import com.voidarchives.util.SessionManager;
 import com.voidarchives.util.WindowInsetsHelper;
 import com.voidarchives.view.AdminDashboardActivity;
@@ -72,6 +75,7 @@ public class MainActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ServerConfigHelper.inicializarDesdePreferencias(this);
         sessionManager = new SessionManager(this);
 
         if (!sessionManager.tieneSesionActiva()) {
@@ -108,17 +112,21 @@ public class MainActivity extends AppCompatActivity {
         btnCamaraDelRey = findViewById(R.id.btnCamaraDelRey);
         btnFocoDelVacio = findViewById(R.id.btnFocoDelVacio);
 
+        Button btnConfigServidorMain = findViewById(R.id.btnConfigServidorMain);
         Button btnRefrescar = findViewById(R.id.btnRefrescar);
         Button btnCerrarSesion = findViewById(R.id.btnCerrarSesion);
 
         String textoUsuario = "Vasija: " + sessionManager.getNombre()
-                + " [" + sessionManager.getRol().toUpperCase() + "]";
+                + " [" + sessionManager.getRol().toUpperCase(Locale.ROOT) + "]";
         tvUsuarioHeader.setText(textoUsuario);
 
         rvArticulos.setLayoutManager(new LinearLayoutManager(this));
         adapter = new ArticuloAdapter(this, this::abrirDetalleArticulo);
         rvArticulos.setAdapter(adapter);
 
+        btnConfigServidorMain.setOnClickListener(
+                v -> ServerConfigHelper.mostrarDialogoConfiguracion(MainActivity.this, this::cargarArticulosDesdeApi)
+        );
         btnRefrescar.setOnClickListener(v -> cargarArticulosDesdeApi());
 
         btnCerrarSesion.setOnClickListener(v -> {
@@ -150,7 +158,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void configurarPrivilegiosPorRol() {
-        String rol = sessionManager.getRol() != null ? sessionManager.getRol().toLowerCase() : "lector";
+        String rol = sessionManager.getRol() != null ? sessionManager.getRol().toLowerCase(Locale.ROOT) : "lector";
 
         if ("administrador".equals(rol)) {
             layoutPanelPrivilegios.setVisibility(View.VISIBLE);
@@ -257,7 +265,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void aplicarFiltrosActuales() {
-        String termino = etBuscador.getText() != null ? etBuscador.getText().toString().trim().toLowerCase() : "";
+        String termino = etBuscador.getText() != null ? etBuscador.getText().toString().trim().toLowerCase(Locale.ROOT) : "";
         List<ArticuloDTO> resultado = new ArrayList<>();
 
         for (ArticuloDTO art : listaArticulosCache) {
@@ -277,9 +285,9 @@ public class MainActivity extends AppCompatActivity {
 
             // Filtro por búsqueda de texto
             if (!termino.isEmpty()) {
-                String titulo = art.getTitulo() != null ? art.getTitulo().toLowerCase() : "";
-                String desc = art.getDescripcion() != null ? art.getDescripcion().toLowerCase() : "";
-                String cat = art.getCategoria() != null ? art.getCategoria().toLowerCase() : "";
+                String titulo = art.getTitulo() != null ? art.getTitulo().toLowerCase(Locale.ROOT) : "";
+                String desc = art.getDescripcion() != null ? art.getDescripcion().toLowerCase(Locale.ROOT) : "";
+                String cat = art.getCategoria() != null ? art.getCategoria().toLowerCase(Locale.ROOT) : "";
                 if (!titulo.contains(termino) && !desc.contains(termino) && !cat.contains(termino)) {
                     continue;
                 }

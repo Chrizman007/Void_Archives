@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node src/negocios/ComentarioService.js",
     "dev": "nodemon src/negocios/ComentarioService.js",
-    "test": "node --test tests/dominio.test.js"
+    "test": "node --test tests/*.test.js",
+    "lint": "eslint src tests"
+  },
+  "devDependencies": {
+    "eslint": "^9.15.0"
   },
   "dependencies": {
     "cors": "^2.8.5",

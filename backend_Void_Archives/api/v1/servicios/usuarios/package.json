@@ -6,7 +6,11 @@
   "scripts": {
     "start": "node src/negocios/UsuarioService.js",
     "dev": "node src/negocios/UsuarioService.js",
-    "test": "node --test tests/dominio.test.js"
+    "test": "node --test tests/*.test.js",
+    "lint": "eslint src tests"
+  },
+  "devDependencies": {
+    "eslint": "^9.15.0"
   },
   "keywords": [
     "void-archives",

@@ -21,6 +21,7 @@ import com.voidarchives.model.AuthResponse;
 import com.voidarchives.model.LoginRequest;
 import com.voidarchives.network.AuthClient;
 import com.voidarchives.network.RetrofitClient;
+import com.voidarchives.util.ServerConfigHelper;
 import com.voidarchives.util.SessionManager;
 import com.voidarchives.util.WindowInsetsHelper;
 
@@ -43,6 +44,7 @@ public class LoginActivity extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        ServerConfigHelper.inicializarDesdePreferencias(this);
         sessionManager = new SessionManager(this);
 
         if (sessionManager.tieneSesionActiva()) {
@@ -52,6 +54,11 @@ public class LoginActivity extends AppCompatActivity {
 
         setContentView(R.layout.activity_login);
         WindowInsetsHelper.aplicarMargenesSeguros(this);
+
+        Button btnConfigServidorLogin = findViewById(R.id.btnConfigServidorLogin);
+        btnConfigServidorLogin.setOnClickListener(
+                v -> ServerConfigHelper.mostrarDialogoConfiguracion(LoginActivity.this, null)
+        );
 
         etCorreo = findViewById(R.id.etCorreo);
         etPassword = findViewById(R.id.etPassword);

@@ -1,5 +1,7 @@
 package com.voidarchives.adapter;
 
+
+import java.util.Locale;
 import android.content.Context;
 import android.graphics.Color;
 import android.view.LayoutInflater;
@@ -57,11 +59,11 @@ public class UsuarioRolAdapter extends RecyclerView.Adapter<UsuarioRolAdapter.Us
 
         String nombre = u.getNombre() != null ? u.getNombre() : "Vasija Sin Nombre";
         String correo = u.getCorreo() != null ? u.getCorreo() : "sin_correo@voidarchives.com";
-        String rolActual = u.getRol() != null ? u.getRol().toLowerCase() : "lector";
+        String rolActual = u.getRol() != null ? u.getRol().toLowerCase(Locale.ROOT) : "lector";
 
         holder.tvUsuarioRolNombre.setText(nombre);
         holder.tvUsuarioRolCorreo.setText("Correo: " + correo);
-        holder.tvUsuarioRolActualBadge.setText("ROL: " + rolActual.toUpperCase());
+        holder.tvUsuarioRolActualBadge.setText("ROL: " + rolActual.toUpperCase(Locale.ROOT));
 
         int colorRol;
         if ("administrador".equalsIgnoreCase(rolActual)) {

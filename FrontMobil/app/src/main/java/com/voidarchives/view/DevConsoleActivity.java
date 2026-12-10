@@ -20,6 +20,7 @@ import com.google.gson.JsonParser;
 import com.voidarchives.R;
 import com.voidarchives.exception.ErrorConsumoAPIException;
 import com.voidarchives.network.RetrofitClient;
+import com.voidarchives.util.ServerConfigHelper;
 import com.voidarchives.util.SessionManager;
 import com.voidarchives.util.WindowInsetsHelper;
 
@@ -68,7 +69,11 @@ public class DevConsoleActivity extends AppCompatActivity {
         Button btnQuickLimpiar = findViewById(R.id.btnQuickLimpiar);
 
         tvDevTokenJwt.setText(tokenJwt.isEmpty() ? "SIN TOKEN ACTIVO" : tokenJwt);
-        tvDevBaseUrl.setText(RetrofitClient.getBaseUrlActiva());
+        tvDevBaseUrl.setText(RetrofitClient.getBaseUrlActiva() + "  [⚙ Cambiar]");
+        tvDevBaseUrl.setOnClickListener(v -> ServerConfigHelper.mostrarDialogoConfiguracion(
+                DevConsoleActivity.this,
+                () -> tvDevBaseUrl.setText(RetrofitClient.getBaseUrlActiva() + "  [⚙ Cambiar]")
+        ));
 
         btnVolverDev.setOnClickListener(v -> finish());
 
@@ -156,7 +161,7 @@ public class DevConsoleActivity extends AppCompatActivity {
 
                 runOnUiThread(() -> {
                     btnDevConsumir.setEnabled(true);
-                    tvDevBaseUrl.setText(RetrofitClient.getBaseUrlActiva());
+                    tvDevBaseUrl.setText(RetrofitClient.getBaseUrlActiva() + "  [⚙ Cambiar]");
 
                     if (statusCode != 200) {
                         String errorBackend = "HttpError_" + statusCode;

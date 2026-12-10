@@ -1,12 +1,16 @@
 # VOID ARCHIVES
 
 [![CI/CD Pipeline - Void Archives](https://github.com/Chrizman007/Void_Archives/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Chrizman007/Void_Archives/actions/workflows/ci-cd.yml)
+![Cobertura Funcional](https://img.shields.io/badge/Cobertura_Funcional-100%25_(15%2F15_CU)-brightgreen)
+![Análisis Estático](https://img.shields.io/badge/ESLint_%2B_Android_Lint-0_Errores-success)
 ![Versión](https://img.shields.io/github/v/tag/Chrizman007/Void_Archives?label=versi%C3%B3n&color=6f42c1)
 ![Docker Compose](https://img.shields.io/badge/Docker_Compose-Microservicios-2496ED?logo=docker&logoColor=white)
 ![AWS EC2](https://img.shields.io/badge/AWS_EC2-Producci%C3%B3n-FF9900?logo=amazonwebservices&logoColor=white)
 ![Android Nativo](https://img.shields.io/badge/Android-Java_SDK_37-3DDC84?logo=android&logoColor=white)
 
 Sistema distribuido basado en microservicios (SOA) y cliente móvil nativo Android (Java) para la gestión, preservación multimedia y consulta del archivo de crónicas **Void Archives**.
+
+> 📄 **Reporte de Evaluación:** Consulta la matriz verificable de pruebas automatizadas (`15/15 CU = 100%`), resultados de análisis estático y propiedades distribuidas en [`docs/Evidencias_Despliegue_Pruebas_y_Analisis_Estatico.md`](docs/Evidencias_Despliegue_Pruebas_y_Analisis_Estatico.md).
 
 ## Arquitectura del Proyecto
 
@@ -56,4 +60,5 @@ flowchart LR
 - **`v1.6.0`**: Integración de Gráfica Visual de Actividad por categoría (*CU09*), eliminación definitiva de crónicas (*CU04*), exportación de catálogo íntegro en `.JSON` (*CU15*) y diálogos de confirmación (*CU10*, *CU12*).
 - **`v1.7.0`**: Soporte de archivos multimedia de video `.MP4` (*CU05*) con apartado de selección y carga en el editor de crónicas y reproductor integrado en la vista de detalle.
 - **`v1.7.1`**: Actualización de dirección IP productiva en AWS EC2, optimización de *failover* automático de red e integración de iconografía oficial adaptativa.
-- **`v1.8.0`**: Implementación de pipeline automatizado CI/CD con GitHub Actions, suites de pruebas unitarias en microservicios y Android, despliegue continuo vía SSH a AWS EC2 con *Smoke Tests* y publicación automática de *Releases* con `VoidArchives.apk`.
+- **`v1.8.0` / `v1.8.1`**: Implementación de pipeline automatizado CI/CD con GitHub Actions, despliegue continuo vía SSH a AWS EC2 con *Smoke Tests* y publicación automática de *Releases* con `VoidArchives.apk`.
+- **`v1.9.0`**: Configuración de conexión modificable en caliente sin recompilación (`⚙ Servidor`), integración de análisis estático de código (**ESLint + Android Lint SARIF/HTML**) con remediación de hallazgos, cobertura funcional automatizada al **100 % (`15/15 CU`)** incluyendo streaming gRPC y concurrencia simultánea, y plantillas `.env.example` de portabilidad.

@@ -318,7 +318,7 @@ public class AdminDashboardActivity extends AppCompatActivity {
 
     private void aplicarFiltrosYBusqueda() {
         String query = etBuscadorAdmin.getText() != null
-                ? etBuscadorAdmin.getText().toString().trim().toLowerCase()
+                ? etBuscadorAdmin.getText().toString().trim().toLowerCase(Locale.ROOT)
                 : "";
 
         List<ArticuloDTO> filtrados = new ArrayList<>();
@@ -346,9 +346,9 @@ public class AdminDashboardActivity extends AppCompatActivity {
             if (!cumpleKpi) continue;
 
             if (!query.isEmpty()) {
-                String titulo = art.getTitulo() != null ? art.getTitulo().toLowerCase() : "";
-                String cat = art.getCategoria() != null ? art.getCategoria().toLowerCase() : "";
-                String autorLower = autor.toLowerCase();
+                String titulo = art.getTitulo() != null ? art.getTitulo().toLowerCase(Locale.ROOT) : "";
+                String cat = art.getCategoria() != null ? art.getCategoria().toLowerCase(Locale.ROOT) : "";
+                String autorLower = autor.toLowerCase(Locale.ROOT);
                 if (!titulo.contains(query) && !cat.contains(query) && !autorLower.contains(query)) {
                     continue;
                 }

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- La aplicación Void Archives es monolingüe en español por especificación del dominio -->
+    <issue id="HardcodedText" severity="informational" />
+    <issue id="SetTextI18n" severity="informational" />
+
+    <!-- Verificaciones estrictas de seguridad, red e internacionalización binaria -->
+    <issue id="DefaultLocale" severity="error" />
+    <issue id="UnusedResources" severity="warning" />
+    <issue id="TrustAllX509TrustManager" severity="error" />
+</lint>

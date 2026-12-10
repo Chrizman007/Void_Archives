@@ -36,23 +36,26 @@ import retrofit2.converter.gson.GsonConverterFactory;
 
 public class RetrofitClient {
 
-    private static final int PORT_GATEWAY = 3000;
+    public static final int DEFAULT_PORT_GATEWAY = 3000;
+    public static final String DEFAULT_HOST_AWS = "18.191.176.179";
 
-    // 1. Prioridad Principal: Servidor en la nube AWS EC2
-    private static final String HOST_AWS = "18.191.176.179";
-    // 2. Respaldo Wi-Fi actual de la Laptop (Máquina Virtual VoidArchives-Server)
+    // Respaldos locales para failover automático (Alternativa de conectividad)
     private static final String HOST_WIFI_ACTUAL = "192.168.1.130";
-    // 3. Respaldo Hotspot de Windows
     private static final String HOST_HOTSPOT = "192.168.137.1";
-    // 4. Respaldo Wi-Fi secundario
     private static final String HOST_WIFI_ALT = "192.168.1.51";
-    // 5. Respaldo por cable USB (adb reverse tcp:3000 tcp:3000)
-    private static final String HOST_USB = "127.0.0.1";
+    public static final String HOST_USB = "127.0.0.1";
 
-    private static final String IP_AWS_PRINCIPAL = "http://" + HOST_AWS + ":" + PORT_GATEWAY + "/";
+    private static final String IP_AWS_PRINCIPAL = "http://" + DEFAULT_HOST_AWS + ":" + DEFAULT_PORT_GATEWAY + "/";
 
     public static final String BASE_URL = IP_AWS_PRINCIPAL;
-    private static volatile String hostActivo = HOST_AWS;
+
+    // Configuración dinámica modificable en tiempo de ejecución sin recompilación
+    private static volatile boolean modoManualActivo = false;
+    private static volatile String hostManual = DEFAULT_HOST_AWS;
+    private static volatile int puertoManual = DEFAULT_PORT_GATEWAY;
+
+    private static volatile String hostActivo = DEFAULT_HOST_AWS;
+    private static volatile int puertoActivo = DEFAULT_PORT_GATEWAY;
     private static volatile boolean hostConfirmado = false;
     private static volatile long ultimaRevisionAwsMs = 0L;
     private static final long INTERVALO_REVISION_AWS_MS = 180_000L; // 3 minutos
@@ -60,32 +63,94 @@ public class RetrofitClient {
     private static Retrofit retrofit = null;
     private static OkHttpClient okHttpClientInstance = null;
 
-    private static boolean esEmulador() {
-        return Build.FINGERPRINT.startsWith("generic")
-                || Build.FINGERPRINT.startsWith("unknown")
-                || Build.MODEL.contains("google_sdk")
-                || Build.MODEL.contains("Emulator")
-                || Build.MODEL.contains("Android SDK built for x86")
-                || Build.MODEL.contains("sdk_gphone")
-                || Build.MANUFACTURER.contains("Genymotion")
-                || (Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
-                || "google_sdk".equals(Build.PRODUCT)
-                || Build.PRODUCT.contains("sdk");
+    /**
+     * Aplica en caliente un servidor personalizado (IP/Dominio y Puerto) sin necesidad de recompilar el APK.
+     */
+    public static synchronized void configurarServidorManual(String nuevoHost, int nuevoPuerto) {
+        if (nuevoHost == null || nuevoHost.trim().isEmpty()) {
+            return;
+        }
+        String limpio = limpiarHost(nuevoHost);
+        int puertoValido = (nuevoPuerto > 0 && nuevoPuerto <= 65535) ? nuevoPuerto : DEFAULT_PORT_GATEWAY;
+        modoManualActivo = true;
+        hostManual = limpio;
+        puertoManual = puertoValido;
+        hostActivo = limpio;
+        puertoActivo = puertoValido;
+        hostConfirmado = true;
     }
 
     /**
-     * Verifica rápidamente si un host tiene activo el API Gateway de Void Archives en el puerto 3000.
+     * Restaura el modo automático (Prioridad AWS EC2 con failover inteligente a servidor local).
      */
-    private static boolean verificarGatewayDisponible(String host, int timeoutMs) {
+    public static synchronized void restaurarModoAutomatico() {
+        modoManualActivo = false;
+        hostActivo = DEFAULT_HOST_AWS;
+        puertoActivo = DEFAULT_PORT_GATEWAY;
+        hostConfirmado = false;
+        ultimaRevisionAwsMs = 0L;
+    }
+
+    public static String limpiarHost(String entrada) {
+        if (entrada == null) {
+            return DEFAULT_HOST_AWS;
+        }
+        String h = entrada.trim();
+        if (h.startsWith("http://")) {
+            h = h.substring(7);
+        } else if (h.startsWith("https://")) {
+            h = h.substring(8);
+        }
+        int slashIdx = h.indexOf('/');
+        if (slashIdx >= 0) {
+            h = h.substring(0, slashIdx);
+        }
+        int colonIdx = h.indexOf(':');
+        if (colonIdx >= 0) {
+            h = h.substring(0, colonIdx);
+        }
+        return h.trim().isEmpty() ? DEFAULT_HOST_AWS : h.trim();
+    }
+
+    public static boolean esModoManualActivo() {
+        return modoManualActivo;
+    }
+
+    public static String getHostActivo() {
+        return hostActivo;
+    }
+
+    public static int getPuertoActivo() {
+        return puertoActivo;
+    }
+
+    private static boolean esEmulador() {
+        return Build.FINGERPRINT != null && (Build.FINGERPRINT.startsWith("generic")
+                || Build.FINGERPRINT.startsWith("unknown")
+                || (Build.MODEL != null && (Build.MODEL.contains("google_sdk")
+                || Build.MODEL.contains("Emulator")
+                || Build.MODEL.contains("Android SDK built for x86")
+                || Build.MODEL.contains("sdk_gphone")))
+                || (Build.MANUFACTURER != null && Build.MANUFACTURER.contains("Genymotion"))
+                || (Build.BRAND != null && Build.DEVICE != null
+                && Build.BRAND.startsWith("generic") && Build.DEVICE.startsWith("generic"))
+                || "google_sdk".equals(Build.PRODUCT)
+                || (Build.PRODUCT != null && Build.PRODUCT.contains("sdk")));
+    }
+
+    /**
+     * Verifica rápidamente si un host y puerto tienen activo el API Gateway de Void Archives.
+     */
+    public static boolean verificarGatewayDisponible(String host, int puerto, int timeoutMs) {
         try (Socket socket = new Socket()) {
-            socket.connect(new InetSocketAddress(host, PORT_GATEWAY), timeoutMs);
+            socket.connect(new InetSocketAddress(host, puerto), timeoutMs);
         } catch (IOException e) {
             return false;
         }
 
         HttpURLConnection conn = null;
         try {
-            URL url = new URL("http://" + host + ":" + PORT_GATEWAY + "/health");
+            URL url = new URL("http://" + host + ":" + puerto + "/health");
             conn = (HttpURLConnection) url.openConnection();
             conn.setRequestMethod("GET");
             conn.setConnectTimeout(timeoutMs);
@@ -109,10 +174,6 @@ public class RetrofitClient {
         return false;
     }
 
-    /**
-     * Escanea la subred Wi-Fi o Hotspot actual del teléfono para encontrar automáticamente
-     * la laptop con la Máquina Virtual si el módem/router cambió su dirección IP.
-     */
     private static String descubrirServidorEnSubredLocal() {
         List<String> prefijosSubred = new ArrayList<>();
         List<String> ipsPropias = new ArrayList<>();
@@ -152,7 +213,7 @@ public class RetrofitClient {
                 final String ipCandidata = prefijo + i;
                 if (ipsPropias.contains(ipCandidata)) continue;
                 tareas.add(() -> {
-                    if (encontrado.get() == null && verificarGatewayDisponible(ipCandidata, 350)) {
+                    if (encontrado.get() == null && verificarGatewayDisponible(ipCandidata, DEFAULT_PORT_GATEWAY, 350)) {
                         encontrado.compareAndSet(null, ipCandidata);
                     }
                     return null;
@@ -174,19 +235,21 @@ public class RetrofitClient {
         return encontrado.get();
     }
 
-    /**
-     * Resuelve el mejor servidor disponible respetando siempre la prioridad:
-     * 1) AWS EC2 -> 2) Laptop/VM por Wi-Fi o Hotspot -> 3) USB -> 4) Autodescubrimiento en subred.
-     */
     private static synchronized String resolverHostOptimo(boolean forzarBusqueda) {
+        if (modoManualActivo) {
+            hostActivo = hostManual;
+            puertoActivo = puertoManual;
+            return hostActivo;
+        }
+
+        puertoActivo = DEFAULT_PORT_GATEWAY;
         long ahora = System.currentTimeMillis();
 
         if (!forzarBusqueda && hostConfirmado) {
-            // Si estamos en un respaldo local y ya pasaron 3 minutos, verificamos rápido si AWS volvió
-            if (!HOST_AWS.equals(hostActivo) && (ahora - ultimaRevisionAwsMs > INTERVALO_REVISION_AWS_MS)) {
+            if (!DEFAULT_HOST_AWS.equals(hostActivo) && (ahora - ultimaRevisionAwsMs > INTERVALO_REVISION_AWS_MS)) {
                 ultimaRevisionAwsMs = ahora;
-                if (verificarGatewayDisponible(HOST_AWS, 1200)) {
-                    hostActivo = HOST_AWS;
+                if (verificarGatewayDisponible(DEFAULT_HOST_AWS, DEFAULT_PORT_GATEWAY, 1200)) {
+                    hostActivo = DEFAULT_HOST_AWS;
                 }
             }
             return hostActivo;
@@ -195,26 +258,26 @@ public class RetrofitClient {
         ultimaRevisionAwsMs = ahora;
 
         // 1. Intentar primero AWS EC2
-        if (verificarGatewayDisponible(HOST_AWS, 1400)) {
-            hostActivo = HOST_AWS;
+        if (verificarGatewayDisponible(DEFAULT_HOST_AWS, DEFAULT_PORT_GATEWAY, 1400)) {
+            hostActivo = DEFAULT_HOST_AWS;
             hostConfirmado = true;
             return hostActivo;
         }
 
-        // 2. Intentar IPs conocidas de la Laptop / Máquina Virtual (USB primero, luego Wi-Fi y Hotspot)
+        // 2. Intentar respaldos locales (Alternativa de conectividad USB / Wi-Fi / Hotspot)
         String[] respaldosConocidos = esEmulador()
                 ? new String[]{"10.0.2.2", HOST_WIFI_ACTUAL}
                 : new String[]{HOST_USB, HOST_WIFI_ACTUAL, HOST_HOTSPOT, HOST_WIFI_ALT};
 
         for (String candidato : respaldosConocidos) {
-            if (verificarGatewayDisponible(candidato, 650)) {
+            if (verificarGatewayDisponible(candidato, DEFAULT_PORT_GATEWAY, 650)) {
                 hostActivo = candidato;
                 hostConfirmado = true;
                 return hostActivo;
             }
         }
 
-        // 3. Autodescubrimiento en la red Wi-Fi / Hotspot actual por si cambió la IP de la laptop
+        // 3. Autodescubrimiento en subred local
         String ipDescubierta = descubrirServidorEnSubredLocal();
         if (ipDescubierta != null) {
             hostActivo = ipDescubierta;
@@ -232,22 +295,25 @@ public class RetrofitClient {
                 Request original = chain.request();
 
                 String hostElegido = resolverHostOptimo(false);
+                int puertoElegido = puertoActivo;
                 HttpUrl urlPrimaria = original.url().newBuilder()
                         .host(hostElegido)
-                        .port(PORT_GATEWAY)
+                        .port(puertoElegido)
                         .build();
                 Request intentoPrimario = original.newBuilder().url(urlPrimaria).build();
 
                 try {
                     return chain.proceed(intentoPrimario);
                 } catch (IOException primerError) {
-                    // Si la conexión activa se cayó (ej. cambiaste de Wi-Fi a Hotspot), redescubrimos al instante
+                    if (modoManualActivo) {
+                        throw primerError;
+                    }
                     hostConfirmado = false;
                     String hostAlterno = resolverHostOptimo(true);
                     if (!hostAlterno.equals(hostElegido)) {
                         HttpUrl urlAlterna = original.url().newBuilder()
                                 .host(hostAlterno)
-                                .port(PORT_GATEWAY)
+                                .port(puertoActivo)
                                 .build();
                         Request intentoAlterno = original.newBuilder().url(urlAlterna).build();
                         return chain.proceed(intentoAlterno);
@@ -278,12 +344,9 @@ public class RetrofitClient {
     }
 
     public static String getBaseUrlActiva() {
-        return "http://" + hostActivo + ":" + PORT_GATEWAY + "/";
+        return "http://" + hostActivo + ":" + puertoActivo + "/";
     }
 
-    /**
-     * Construye la URL completa de la imagen para Glide usando el host activo.
-     */
     public static String getImagenUrl(String imagen) {
         if (imagen == null || imagen.trim().isEmpty() || imagen.equalsIgnoreCase("default.png")) {
             return null;
@@ -295,12 +358,9 @@ public class RetrofitClient {
         if (limpia.startsWith("/")) {
             limpia = limpia.substring(1);
         }
-        return "http://" + hostActivo + ":" + PORT_GATEWAY + "/articulos/public/imagenes/" + limpia;
+        return "http://" + hostActivo + ":" + puertoActivo + "/articulos/public/imagenes/" + limpia;
     }
 
-    /**
-     * Construye la URL completa del video MP4 para VideoView usando el host activo.
-     */
     public static String getVideoUrl(String video) {
         if (video == null || video.trim().isEmpty()) {
             return null;
@@ -312,7 +372,7 @@ public class RetrofitClient {
         if (limpia.startsWith("/")) {
             limpia = limpia.substring(1);
         }
-        return "http://" + hostActivo + ":" + PORT_GATEWAY + "/articulos/public/videos/" + limpia;
+        return "http://" + hostActivo + ":" + puertoActivo + "/articulos/public/videos/" + limpia;
     }
 
     public static <T> void procesarRespuestaError(Response<T> response) throws ErrorConsumoAPIException {

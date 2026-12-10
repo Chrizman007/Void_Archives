@@ -1,5 +1,7 @@
 package com.voidarchives.view;
 
+
+import java.util.Locale;
 import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
@@ -119,15 +121,15 @@ public class GestionUsuariosActivity extends AppCompatActivity {
 
     private void filtrarUsuarios() {
         String query = etBuscadorUsuarios.getText() != null
-                ? etBuscadorUsuarios.getText().toString().trim().toLowerCase()
+                ? etBuscadorUsuarios.getText().toString().trim().toLowerCase(Locale.ROOT)
                 : "";
 
         List<UsuarioDTO> filtrados = new ArrayList<>();
         for (UsuarioDTO u : listaUsuariosCache) {
             if (!query.isEmpty()) {
-                String nom = u.getNombre() != null ? u.getNombre().toLowerCase() : "";
-                String cor = u.getCorreo() != null ? u.getCorreo().toLowerCase() : "";
-                String rol = u.getRol() != null ? u.getRol().toLowerCase() : "";
+                String nom = u.getNombre() != null ? u.getNombre().toLowerCase(Locale.ROOT) : "";
+                String cor = u.getCorreo() != null ? u.getCorreo().toLowerCase(Locale.ROOT) : "";
+                String rol = u.getRol() != null ? u.getRol().toLowerCase(Locale.ROOT) : "";
                 if (!nom.contains(query) && !cor.contains(query) && !rol.contains(query)) {
                     continue;
                 }
@@ -140,13 +142,13 @@ public class GestionUsuariosActivity extends AppCompatActivity {
     }
 
     private void procesarSolicitudCambioRol(UsuarioDTO usuario, String nuevoRol) {
-        String rolActual = usuario.getRol() != null ? usuario.getRol().toLowerCase() : "lector";
+        String rolActual = usuario.getRol() != null ? usuario.getRol().toLowerCase(Locale.ROOT) : "lector";
 
         // CU13 - FA01: Selección de rol idéntico
         if (rolActual.equalsIgnoreCase(nuevoRol)) {
             Toast.makeText(
                     this,
-                    "No existen cambios por procesar: \"" + usuario.getNombre() + "\" ya posee el rol " + nuevoRol.toUpperCase() + ".",
+                    "No existen cambios por procesar: \"" + usuario.getNombre() + "\" ya posee el rol " + nuevoRol.toUpperCase(Locale.ROOT) + ".",
                     Toast.LENGTH_LONG
             ).show();
             return;
@@ -155,7 +157,7 @@ public class GestionUsuariosActivity extends AppCompatActivity {
         new AlertDialog.Builder(this)
                 .setTitle("Confirmar Asignación de Rol (CU13)")
                 .setMessage("¿Deseas cambiar el rol de \"" + usuario.getNombre() + "\" (" + usuario.getCorreo() + ") de ["
-                        + rolActual.toUpperCase() + "] a [" + nuevoRol.toUpperCase() + "]?")
+                        + rolActual.toUpperCase(Locale.ROOT) + "] a [" + nuevoRol.toUpperCase(Locale.ROOT) + "]?")
                 .setPositiveButton("Confirmar", (dialog, which) -> ejecutarAsignacionRolREST(usuario, nuevoRol))
                 .setNegativeButton("Cancelar", null)
                 .show();
@@ -177,7 +179,7 @@ public class GestionUsuariosActivity extends AppCompatActivity {
                         if (response.isSuccessful()) {
                             Toast.makeText(
                                     GestionUsuariosActivity.this,
-                                    "Rol actualizado a [" + nuevoRol.toUpperCase() + "] para " + usuario.getNombre(),
+                                    "Rol actualizado a [" + nuevoRol.toUpperCase(Locale.ROOT) + "] para " + usuario.getNombre(),
                                     Toast.LENGTH_LONG
                             ).show();
                             cargarUsuariosDesdeServidor();

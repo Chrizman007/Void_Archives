@@ -1,5 +1,7 @@
 package com.voidarchives.util;
 
+
+import java.util.Locale;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.util.Base64;
@@ -26,7 +28,7 @@ public class SessionManager {
         prefs.edit()
                 .putString(KEY_TOKEN, token)
                 .putString(KEY_NOMBRE, nombre != null ? nombre : "Vasija Sin Nombre")
-                .putString(KEY_ROL, rol != null ? rol.toLowerCase() : "lector")
+                .putString(KEY_ROL, rol != null ? rol.toLowerCase(Locale.ROOT) : "lector")
                 .apply();
     }
 

@@ -1,5 +1,7 @@
 package com.voidarchives.view;
 
+
+import java.util.Locale;
 import android.database.Cursor;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
@@ -95,7 +97,7 @@ public class NuevoArticuloActivity extends AppCompatActivity {
                 if (uri != null) {
                     uriVideoSeleccionado = uri;
                     nombreVideoSeleccionado = obtenerNombreArchivo(uri, "video_" + System.currentTimeMillis() + ".mp4");
-                    if (!nombreVideoSeleccionado.toLowerCase().endsWith(".mp4")) {
+                    if (!nombreVideoSeleccionado.toLowerCase(Locale.ROOT).endsWith(".mp4")) {
                         nombreVideoSeleccionado += ".mp4";
                     }
                     etVideoArticulo.setText(nombreVideoSeleccionado);

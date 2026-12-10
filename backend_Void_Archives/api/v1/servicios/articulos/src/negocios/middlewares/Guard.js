@@ -66,7 +66,7 @@ function deriveUserKey(req) {
         }
       }
     }
-  } catch (e) {
+  } catch (_e) {
     // Si el token no es válido en ruta pública, usamos la IP como clave de vista
   }
   const ip = req.ip || (req.connection && req.connection.remoteAddress) || 'anonymous';

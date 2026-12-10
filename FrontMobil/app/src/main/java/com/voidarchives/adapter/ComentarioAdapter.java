@@ -1,5 +1,7 @@
 package com.voidarchives.adapter;
 
+
+import java.util.Locale;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -27,7 +29,7 @@ public class ComentarioAdapter extends RecyclerView.Adapter<ComentarioAdapter.Co
 
     public ComentarioAdapter(String usuarioIdActual, String rolUsuarioActual, OnEliminarComentarioListener eliminarListener) {
         this.usuarioIdActual = usuarioIdActual != null ? usuarioIdActual : "";
-        this.rolUsuarioActual = rolUsuarioActual != null ? rolUsuarioActual.toLowerCase() : "lector";
+        this.rolUsuarioActual = rolUsuarioActual != null ? rolUsuarioActual.toLowerCase(Locale.ROOT) : "lector";
         this.eliminarListener = eliminarListener;
     }
 

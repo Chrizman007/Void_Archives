@@ -1,5 +1,7 @@
 package com.voidarchives.adapter;
 
+
+import java.util.Locale;
 import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
@@ -54,12 +56,12 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
 
         String idCompleto = art.getId() != null ? art.getId() : "N/A";
         String idCorto = idCompleto.length() > 6
-                ? "#" + idCompleto.substring(idCompleto.length() - 6).toUpperCase()
-                : "#" + idCompleto.toUpperCase();
+                ? "#" + idCompleto.substring(idCompleto.length() - 6).toUpperCase(Locale.ROOT)
+                : "#" + idCompleto.toUpperCase(Locale.ROOT);
         holder.tvAdminIdCorto.setText(idCorto);
 
         holder.tvAdminTitulo.setText(art.getTitulo() != null ? art.getTitulo() : "Crónica sin título");
-        holder.tvAdminCategoria.setText(art.getCategoria() != null ? art.getCategoria().toUpperCase() : "LORE");
+        holder.tvAdminCategoria.setText(art.getCategoria() != null ? art.getCategoria().toUpperCase(Locale.ROOT) : "LORE");
 
         String autor = (art.getAutor() != null && !art.getAutor().trim().isEmpty())
                 ? art.getAutor()
@@ -68,7 +70,7 @@ public class AdminArticuloAdapter extends RecyclerView.Adapter<AdminArticuloAdap
         holder.tvAdminVistas.setText(art.getVistas() + " Ecos");
 
         String estado = art.getEstado() != null ? art.getEstado() : "EnBorrador";
-        holder.tvAdminEstado.setText(estado.toUpperCase());
+        holder.tvAdminEstado.setText(estado.toUpperCase(Locale.ROOT));
 
         int colorEstado;
         if ("Publicado".equalsIgnoreCase(estado)) {
