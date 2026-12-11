@@ -57,6 +57,10 @@ dependencies {
     implementation(libs.protobuf.javalite)
 
     testImplementation(libs.junit)
+    testImplementation(libs.grpc.okhttp)
+    testImplementation(libs.grpc.stub)
+    testImplementation(libs.grpc.api)
+    testImplementation(libs.protobuf.javalite)
     androidTestImplementation(libs.espresso.core)
     androidTestImplementation(libs.ext.junit)
 }
