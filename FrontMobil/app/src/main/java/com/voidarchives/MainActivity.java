@@ -25,8 +25,8 @@ import com.google.android.material.floatingactionbutton.ExtendedFloatingActionBu
 import com.voidarchives.adapter.ArticuloAdapter;
 import com.voidarchives.model.ArticuloDTO;
 import com.voidarchives.model.ArticulosListResponse;
-import com.voidarchives.network.ArticuloClient;
-import com.voidarchives.network.RetrofitClient;
+import com.voidarchives.negocio.ArticuloNegocio;
+import com.voidarchives.negocio.AuthNegocio;
 import com.voidarchives.util.ServerConfigHelper;
 import com.voidarchives.util.SessionManager;
 import com.voidarchives.util.WindowInsetsHelper;
@@ -158,14 +158,14 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void configurarPrivilegiosPorRol() {
-        String rol = sessionManager.getRol() != null ? sessionManager.getRol().toLowerCase(Locale.ROOT) : "lector";
+        String rol = sessionManager.getRol();
 
-        if ("administrador".equals(rol)) {
+        if (AuthNegocio.esAdministrador(rol)) {
             layoutPanelPrivilegios.setVisibility(View.VISIBLE);
             btnCamaraDelRey.setVisibility(View.VISIBLE);
             btnFocoDelVacio.setVisibility(View.GONE);
             fabNuevoArticulo.setVisibility(View.VISIBLE);
-        } else if ("desarrollador".equals(rol)) {
+        } else if (AuthNegocio.esDesarrollador(rol)) {
             layoutPanelPrivilegios.setVisibility(View.VISIBLE);
             btnCamaraDelRey.setVisibility(View.GONE);
             btnFocoDelVacio.setVisibility(View.VISIBLE);
@@ -232,8 +232,8 @@ public class MainActivity extends AppCompatActivity {
         progressMain.setVisibility(View.VISIBLE);
         tvEmptyState.setVisibility(View.GONE);
 
-        ArticuloClient client = RetrofitClient.getClient().create(ArticuloClient.class);
-        client.obtenerArticulos().enqueue(new Callback<ArticulosListResponse>() {
+        ArticuloNegocio articuloNegocio = new ArticuloNegocio();
+        articuloNegocio.obtenerCatalogo().enqueue(new Callback<ArticulosListResponse>() {
             @Override
             public void onResponse(@NonNull Call<ArticulosListResponse> call, @NonNull Response<ArticulosListResponse> response) {
                 progressMain.setVisibility(View.GONE);
@@ -265,46 +265,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void aplicarFiltrosActuales() {
-        String termino = etBuscador.getText() != null ? etBuscador.getText().toString().trim().toLowerCase(Locale.ROOT) : "";
-        List<ArticuloDTO> resultado = new ArrayList<>();
-
-        for (ArticuloDTO art : listaArticulosCache) {
-            // Mostrar únicamente artículos con estado "Publicado" en la vista principal
-            if (!"Publicado".equalsIgnoreCase(art.getEstado())) {
-                continue;
-            }
-
-            // Filtro por categoría
-            if (!"TODOS".equals(categoriaSeleccionada)
-                    && !"DESTACADOS".equals(categoriaSeleccionada)
-                    && !"RECIENTES".equals(categoriaSeleccionada)) {
-                if (art.getCategoria() == null || !art.getCategoria().equalsIgnoreCase(categoriaSeleccionada)) {
-                    continue;
-                }
-            }
-
-            // Filtro por búsqueda de texto
-            if (!termino.isEmpty()) {
-                String titulo = art.getTitulo() != null ? art.getTitulo().toLowerCase(Locale.ROOT) : "";
-                String desc = art.getDescripcion() != null ? art.getDescripcion().toLowerCase(Locale.ROOT) : "";
-                String cat = art.getCategoria() != null ? art.getCategoria().toLowerCase(Locale.ROOT) : "";
-                if (!titulo.contains(termino) && !desc.contains(termino) && !cat.contains(termino)) {
-                    continue;
-                }
-            }
-
-            resultado.add(art);
-        }
-
-        if ("DESTACADOS".equals(categoriaSeleccionada)) {
-            Collections.sort(resultado, (a, b) -> Integer.compare(b.getVistas(), a.getVistas()));
-        } else if ("RECIENTES".equals(categoriaSeleccionada)) {
-            Collections.sort(resultado, (a, b) -> {
-                if (a.getFechaCreacion() == null || b.getFechaCreacion() == null) return 0;
-                return b.getFechaCreacion().compareTo(a.getFechaCreacion());
-            });
-        }
-
+        String termino = etBuscador.getText() != null ? etBuscador.getText().toString() : "";
+        List<ArticuloDTO> resultado = ArticuloNegocio.filtrarYOrdenarPublicados(
+                listaArticulosCache,
+                categoriaSeleccionada,
+                termino
+        );
         actualizarListaUI(resultado);
     }
 

@@ -18,9 +18,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.voidarchives.MainActivity;
 import com.voidarchives.R;
 import com.voidarchives.model.AuthResponse;
-import com.voidarchives.model.LoginRequest;
-import com.voidarchives.network.AuthClient;
-import com.voidarchives.network.RetrofitClient;
+import com.voidarchives.negocio.AuthNegocio;
 import com.voidarchives.util.ServerConfigHelper;
 import com.voidarchives.util.SessionManager;
 import com.voidarchives.util.WindowInsetsHelper;
@@ -88,17 +86,16 @@ public class LoginActivity extends AppCompatActivity {
         String correo = etCorreo.getText().toString().trim();
         String password = etPassword.getText().toString();
 
-        if (correo.isEmpty() || password.isEmpty()) {
-            Toast.makeText(this, "Por favor, completa todos los campos del sello.", Toast.LENGTH_SHORT).show();
+        String errorValidacion = AuthNegocio.validarDatosLogin(correo, password);
+        if (errorValidacion != null) {
+            Toast.makeText(this, errorValidacion, Toast.LENGTH_SHORT).show();
             return;
         }
 
         setCargando(true);
 
-        AuthClient client = RetrofitClient.getClient().create(AuthClient.class);
-        LoginRequest request = new LoginRequest(correo, password);
-
-        client.iniciarSesion(request).enqueue(new Callback<AuthResponse>() {
+        AuthNegocio authNegocio = new AuthNegocio();
+        authNegocio.iniciarSesion(correo, password).enqueue(new Callback<AuthResponse>() {
             @Override
             public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
                 setCargando(false);

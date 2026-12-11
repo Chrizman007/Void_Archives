@@ -37,6 +37,7 @@ import retrofit2.converter.gson.GsonConverterFactory;
 public class RetrofitClient {
 
     public static final int DEFAULT_PORT_GATEWAY = 3000;
+    public static final int DEFAULT_PORT_GRPC = 50051;
     public static final String DEFAULT_HOST_AWS = "18.191.176.179";
 
     // Respaldos locales para failover automático (Alternativa de conectividad)
@@ -122,6 +123,10 @@ public class RetrofitClient {
 
     public static int getPuertoActivo() {
         return puertoActivo;
+    }
+
+    public static int getPuertoGrpcActivo() {
+        return DEFAULT_PORT_GRPC;
     }
 
     private static boolean esEmulador() {

@@ -13,6 +13,8 @@ retrofit = "2.9.0"
 okhttp = "4.12.0"
 gson = "2.10.1"
 glide = "4.16.0"
+grpc = "1.62.2"
+protobufLite = "3.25.3"
 
 [libraries]
 junit = { group = "junit", name = "junit", version.ref = "junit" }
@@ -30,6 +32,10 @@ okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhtt
 gson = { group = "com.google.code.gson", name = "gson", version.ref = "gson" }
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
 glide-compiler = { group = "com.github.bumptech.glide", name = "compiler", version.ref = "glide" }
+grpc-okhttp = { group = "io.grpc", name = "grpc-okhttp", version.ref = "grpc" }
+grpc-stub = { group = "io.grpc", name = "grpc-stub", version.ref = "grpc" }
+grpc-api = { group = "io.grpc", name = "grpc-api", version.ref = "grpc" }
+protobuf-javalite = { group = "com.google.protobuf", name = "protobuf-javalite", version.ref = "protobufLite" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

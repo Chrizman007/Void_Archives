@@ -12,8 +12,7 @@ import androidx.appcompat.app.AppCompatActivity;
 import com.voidarchives.R;
 import com.voidarchives.exception.ErrorConsumoAPIException;
 import com.voidarchives.model.AuthResponse;
-import com.voidarchives.model.RegistroRequest;
-import com.voidarchives.network.AuthClient;
+import com.voidarchives.negocio.AuthNegocio;
 import com.voidarchives.network.RetrofitClient;
 import com.voidarchives.util.WindowInsetsHelper;
 
@@ -49,18 +48,17 @@ public class RegistroActivity extends AppCompatActivity {
         String correo = etCorreoRegistro.getText().toString().trim();
         String password = etPasswordRegistro.getText().toString();
 
-        if (nombre.isEmpty() || correo.isEmpty() || password.isEmpty()) {
-            Toast.makeText(this, "Completa todas las inscripciones para forjar el sello.", Toast.LENGTH_SHORT).show();
+        String errorValidacion = AuthNegocio.validarDatosRegistro(nombre, correo, password);
+        if (errorValidacion != null) {
+            Toast.makeText(this, errorValidacion, Toast.LENGTH_SHORT).show();
             return;
         }
 
         btnRegistrar.setEnabled(false);
         btnRegistrar.setText("FORJANDO SELLO...");
 
-        AuthClient client = RetrofitClient.getClient().create(AuthClient.class);
-        RegistroRequest request = new RegistroRequest(nombre, correo, password);
-
-        client.registrarUsuario(request).enqueue(new Callback<AuthResponse>() {
+        AuthNegocio authNegocio = new AuthNegocio();
+        authNegocio.registrarUsuario(nombre, correo, password).enqueue(new Callback<AuthResponse>() {
             @Override
             public void onResponse(@NonNull Call<AuthResponse> call, @NonNull Response<AuthResponse> response) {
                 btnRegistrar.setEnabled(true);

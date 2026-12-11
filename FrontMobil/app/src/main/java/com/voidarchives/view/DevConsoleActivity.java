@@ -19,12 +19,14 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.voidarchives.R;
 import com.voidarchives.exception.ErrorConsumoAPIException;
+import com.voidarchives.network.GrpcMediaClient;
 import com.voidarchives.network.RetrofitClient;
 import com.voidarchives.util.ServerConfigHelper;
 import com.voidarchives.util.SessionManager;
 import com.voidarchives.util.WindowInsetsHelper;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 import okhttp3.Call;
 import okhttp3.Callback;
@@ -64,6 +66,7 @@ public class DevConsoleActivity extends AppCompatActivity {
         tvDevJsonOutput = findViewById(R.id.tvDevJsonOutput);
 
         Button btnQuickArticulos = findViewById(R.id.btnQuickArticulos);
+        Button btnQuickGrpc = findViewById(R.id.btnQuickGrpc);
         Button btnQuickError404 = findViewById(R.id.btnQuickError404);
         Button btnQuickNoEncontrado = findViewById(R.id.btnQuickNoEncontrado);
         Button btnQuickLimpiar = findViewById(R.id.btnQuickLimpiar);
@@ -93,6 +96,8 @@ public class DevConsoleActivity extends AppCompatActivity {
             ejecutarPeticionCruda();
         });
 
+        btnQuickGrpc.setOnClickListener(v -> ejecutarDiagnosticoGrpc());
+
         btnQuickError404.setOnClickListener(v -> {
             etDevEndpoint.setText("articulos/id_corrupto_123");
             ejecutarPeticionCruda();
@@ -104,7 +109,61 @@ public class DevConsoleActivity extends AppCompatActivity {
         });
 
         btnQuickLimpiar.setOnClickListener(v -> {
-            tvDevJsonOutput.setText("// Terminal purgada. Presiona 'CONSUMIR API' para interceptar la respuesta REST de Node.js...");
+            tvDevJsonOutput.setText("// Terminal purgada. Presiona 'CONSUMIR API' o 'Streaming gRPC :50051'...");
+        });
+    }
+
+    private void ejecutarDiagnosticoGrpc() {
+        String host = RetrofitClient.getHostActivo();
+        int portGrpc = RetrofitClient.getPuertoGrpcActivo();
+        byte[] payloadPrueba = "VOID_ARCHIVES_GRPC_HTTP2_PROTOBUF_PING".getBytes(StandardCharsets.UTF_8);
+        String archivoPrueba = "diagnostico_grpc_movil.bin";
+
+        tvDevJsonOutput.setText("⚡ Iniciando canal HTTP/2 gRPC hacia " + host + ":" + portGrpc + "...\n"
+                + "// Contrato IDL: media.MediaService (proto/media.proto)\n"
+                + "// 1) Ejecutando client-streaming RPC SubirImagen...");
+
+        GrpcMediaClient grpcClient = new GrpcMediaClient();
+        grpcClient.subirImagenStreaming("", archivoPrueba, payloadPrueba, new GrpcMediaClient.UploadCallback() {
+            @Override
+            public void onSuccess(String urlImagenGuardada, int totalChunks, long latenciaSubidaMs) {
+                grpcClient.descargarImagenStreaming(urlImagenGuardada, new GrpcMediaClient.DownloadCallback() {
+                    @Override
+                    public void onSuccess(byte[] bytesDescargados, int chunksDescarga, long latenciaDescargaMs) {
+                        String recibido = new String(bytesDescargados, StandardCharsets.UTF_8);
+                        runOnUiThread(() -> tvDevJsonOutput.setText(
+                                "// ✅ INTEROPERABILIDAD RPC (gRPC + Protocol Buffers v3) VERIFICADA\n"
+                                        + "// Endpoint gRPC: " + host + ":" + portGrpc + " (HTTP/2)\n"
+                                        + "// Servicio: media.MediaService\n\n"
+                                        + "{\n"
+                                        + "  \"rpc_subida\": \"SubirImagen (Client-Streaming)\",\n"
+                                        + "  \"bloques_enviados\": " + totalChunks + ",\n"
+                                        + "  \"latencia_subida_ms\": " + latenciaSubidaMs + ",\n"
+                                        + "  \"rpc_descarga\": \"DescargarImagen (Server-Streaming)\",\n"
+                                        + "  \"bloques_recibidos\": " + chunksDescarga + ",\n"
+                                        + "  \"latencia_descarga_ms\": " + latenciaDescargaMs + ",\n"
+                                        + "  \"integridad_binaria\": " + (payloadPrueba.length == bytesDescargados.length) + ",\n"
+                                        + "  \"payload_verificado\": \"" + recibido + "\"\n"
+                                        + "}"
+                        ));
+                    }
+
+                    @Override
+                    public void onError(Throwable error) {
+                        runOnUiThread(() -> tvDevJsonOutput.setText(
+                                "🚨 FALLO EN DESCARGA gRPC (:50051)\nDetalle: " + error.getMessage()
+                        ));
+                    }
+                });
+            }
+
+            @Override
+            public void onError(Throwable error) {
+                runOnUiThread(() -> tvDevJsonOutput.setText(
+                        "🚨 FALLO DE CANAL gRPC (" + host + ":" + portGrpc + ")\n\n"
+                                + "Detalle: " + error.getMessage()
+                ));
+            }
         });
     }
 
